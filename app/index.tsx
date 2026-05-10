@@ -180,7 +180,7 @@ export default function Index() {
 
       {/* Floating Recorder */}
       <FloatingRecorder
-        showAskButton={true}
+        showAskButton={false}
         isRecording={isRecording}
         placeholder="Ask anything..."
         onPressInput={() => {

@@ -1,185 +1,241 @@
-import React from "react";
+import React, { useRef, useEffect } from "react";
+
 import {
     View,
     Text,
     TouchableOpacity,
-    ScrollView,
+    Animated,
 } from "react-native";
+
+import { BlurView } from "expo-blur";
+
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
 
-const settingsApp = [
-    {
-        title: "Name",
-        value: "Khan K",
-    },
-    {
-        title: "About",
-    },
-    {
-        title: "Theme",
-        value: "Night",
-    },
-    {
-        title: "Language",
-        value: "Detect language",
-    },
-    {
-        title: "Names to remember",
-    },
-    {
-        title: "Notifications",
-    },
-    {
-        title: "WhatsApp",
-    },
-    {
-        title: "Calendar",
-    },
-    {
-        title: "Cache",
-        badge: "NEW",
-    },
-];
+interface FloatingRecorderProps {
+    onPressInput?: () => void;
+    onPressRecord?: () => void;
 
-const settingsAccount = [
-    {
-        title: "Email",
-        value: "khankore3@gmail.com",
-    },
-    {
-        title: "Change password",
-    },
-    {
-        title: "Your plan",
-        value: "Free",
-    },
-];
+    placeholder?: string;
 
-const Row = ({
-    title,
-    value,
-    badge,
-}: {
-    title: string;
-    value?: string;
-    badge?: string;
-}) => {
-    return (
-        <TouchableOpacity
-            activeOpacity={0.8}
-            className="flex-row items-center justify-between py-5 border-b border-zinc-800"
-        >
-            {/* Left */}
-            <View className="flex-row items-center">
-                <Text className="text-white text-[18px] font-medium tracking-tight">
-                    {title}
-                </Text>
+    isRecording?: boolean;
 
-                {badge ? (
-                    <View className="ml-3 bg-emerald-900/60 px-2 py-1 rounded-lg">
-                        <Text className="text-emerald-300 text-[11px] font-bold">
-                            {badge}
-                        </Text>
-                    </View>
-                ) : null}
-            </View>
-
-            {/* Right */}
-            <View className="flex-row items-center">
-                {value ? (
-                    <Text className="text-zinc-400 text-[18px] mr-2">
-                        {value}
-                    </Text>
-                ) : null}
-
-                <Ionicons
-                    name="chevron-forward"
-                    size={18}
-                    color="#71717a"
-                />
-            </View>
-        </TouchableOpacity>
-    );
-};
-
-export default function SettingsScreen() {
-    return (
-        <View className="flex-1 bg-black">
-            {/* Close */}
-            <TouchableOpacity
-                activeOpacity={0.8}
-                onPress={() => router.back()}
-                className="absolute top-14 right-6 z-50 w-14 h-14 rounded-full bg-zinc-800/80 items-center justify-center"
-            >
-                <Ionicons
-                    name="close"
-                    size={28}
-                    color="white"
-                />
-            </TouchableOpacity>
-
-            <ScrollView
-                showsVerticalScrollIndicator={false}
-                contentContainerStyle={{
-                    paddingBottom: 80,
-                }}
-            >
-                {/* Top */}
-                <View className="items-center pt-32">
-                    {/* Avatar */}
-                    <View className="w-40 h-40 rounded-[48px] bg-zinc-900 items-center justify-center">
-                        <Ionicons
-                            name="happy-outline"
-                            size={90}
-                            color="white"
-                        />
-                    </View>
-                </View>
-
-                {/* APP */}
-                <View className="px-5 mt-14">
-                    <Text className="text-zinc-500 text-[15px] font-semibold mb-4 tracking-wide">
-                        APP
-                    </Text>
-
-                    <View className="bg-zinc-950 rounded-[30px] px-5">
-                        {settingsApp.map((item, index) => (
-                            <View
-                                key={item.title}
-                                className={
-                                    index === settingsApp.length - 1
-                                        ? ""
-                                        : ""
-                                }
-                            >
-                                <Row
-                                    title={item.title}
-                                    value={item.value}
-                                    badge={item.badge}
-                                />
-                            </View>
-                        ))}
-                    </View>
-                </View>
-
-                {/* ACCOUNT */}
-                <View className="px-5 mt-12">
-                    <Text className="text-zinc-500 text-[15px] font-semibold mb-4 tracking-wide">
-                        ACCOUNT
-                    </Text>
-
-                    <View className="bg-zinc-950 rounded-[30px] px-5">
-                        {settingsAccount.map((item) => (
-                            <Row
-                                key={item.title}
-                                title={item.title}
-                                value={item.value}
-                            />
-                        ))}
-                    </View>
-                </View>
-            </ScrollView>
-        </View>
-    );
+    showAskButton?: boolean;
 }
+
+const FloatingRecorder: React.FC<
+    FloatingRecorderProps
+> = ({
+    onPressInput,
+    onPressRecord,
+    placeholder = "Ask anything",
+    isRecording = false,
+    showAskButton = true,
+}) => {
+        const scaleAnim = useRef(
+            new Animated.Value(1)
+        ).current;
+
+        const pulseAnim = useRef(
+            new Animated.Value(1)
+        ).current;
+
+        const inputScaleAnim = useRef(
+            new Animated.Value(1)
+        ).current;
+
+        // Recording pulse animation
+        useEffect(() => {
+            if (isRecording) {
+                Animated.loop(
+                    Animated.sequence([
+                        Animated.timing(pulseAnim, {
+                            toValue: 1.1,
+                            duration: 700,
+                            useNativeDriver: true,
+                        }),
+
+                        Animated.timing(pulseAnim, {
+                            toValue: 1,
+                            duration: 700,
+                            useNativeDriver: true,
+                        }),
+                    ])
+                ).start();
+            } else {
+                pulseAnim.setValue(1);
+            }
+        }, [isRecording]);
+
+        // Record Animation
+        const handleRecordPressIn = () => {
+            Animated.spring(scaleAnim, {
+                toValue: 0.92,
+                useNativeDriver: true,
+                friction: 8,
+                tension: 100,
+            }).start();
+        };
+
+        const handleRecordPressOut = () => {
+            Animated.spring(scaleAnim, {
+                toValue: 1,
+                useNativeDriver: true,
+                friction: 8,
+                tension: 100,
+            }).start();
+        };
+
+        // Input Animation
+        const handleInputPressIn = () => {
+            Animated.spring(inputScaleAnim, {
+                toValue: 0.97,
+                useNativeDriver: true,
+                friction: 8,
+                tension: 100,
+            }).start();
+        };
+
+        const handleInputPressOut = () => {
+            Animated.spring(inputScaleAnim, {
+                toValue: 1,
+                useNativeDriver: true,
+                friction: 8,
+                tension: 100,
+            }).start();
+        };
+
+        return (
+            <View className="absolute bottom-6 left-4 right-4 flex-row items-center gap-3">
+                {/* Record Button */}
+                <Animated.View
+                    style={{
+                        transform: [{ scale: scaleAnim }],
+                    }}
+                >
+                    <TouchableOpacity
+                        activeOpacity={0.9}
+                        onPress={onPressRecord}
+                        onPressIn={handleRecordPressIn}
+                        onPressOut={handleRecordPressOut}
+                        className="w-[72px] h-[72px] rounded-full bg-[#1A0A0A] border border-red-950 items-center justify-center"
+                        style={{
+                            shadowColor: "#000",
+                            shadowOffset: {
+                                width: 0,
+                                height: 8,
+                            },
+                            shadowOpacity: 0.28,
+                            shadowRadius: 14,
+                            elevation: 12,
+                        }}
+                    >
+                        {/* Pulse Ring */}
+                        {isRecording && (
+                            <Animated.View
+                                style={{
+                                    position: "absolute",
+                                    width: 72,
+                                    height: 72,
+                                    borderRadius: 36,
+                                    borderWidth: 2,
+                                    borderColor:
+                                        "rgba(239, 68, 68, 0.25)",
+                                    transform: [
+                                        { scale: pulseAnim },
+                                    ],
+                                    opacity:
+                                        pulseAnim.interpolate({
+                                            inputRange: [1, 1.1],
+                                            outputRange: [0.8, 0],
+                                        }),
+                                }}
+                            />
+                        )}
+
+                        {/* Inner Circle */}
+                        <View
+                            className={`w-[56px] h-[56px] rounded-full items-center justify-center ${isRecording
+                                ? "bg-red-500"
+                                : "bg-[#7F1D1D]"
+                                }`}
+                        >
+                            {isRecording ? (
+                                <View className="w-4 h-4 rounded-[6px] bg-white" />
+                            ) : (
+                                <Ionicons
+                                    name="mic"
+                                    size={24}
+                                    color="white"
+                                />
+                            )}
+                        </View>
+                    </TouchableOpacity>
+                </Animated.View>
+
+                {/* Ask Anything */}
+                {showAskButton && (
+                    <Animated.View
+                        style={{
+                            flex: 1,
+                            transform: [
+                                { scale: inputScaleAnim },
+                            ],
+                        }}
+                    >
+                        <TouchableOpacity
+                            activeOpacity={0.95}
+                            onPress={onPressInput}
+                            onPressIn={handleInputPressIn}
+                            onPressOut={handleInputPressOut}
+                            className="overflow-hidden rounded-full"
+                        >
+                            <BlurView
+                                intensity={60}
+                                tint="dark"
+                                style={{
+                                    borderRadius: 999,
+                                }}
+                            >
+                                <View
+                                    className="h-[58px] border border-white/10 rounded-full px-5 flex-row items-center bg-white/[0.08]"
+                                    style={{
+                                        shadowColor: "#000",
+                                        shadowOffset: {
+                                            width: 0,
+                                            height: 4,
+                                        },
+                                        shadowOpacity: 0.15,
+                                        shadowRadius: 8,
+                                        elevation: 6,
+                                    }}
+                                >
+                                    {/* AI Icon */}
+                                    <View className="w-8 h-8 rounded-full bg-white/10 items-center justify-center">
+                                        <Ionicons
+                                            name="sparkles"
+                                            size={14}
+                                            color="white"
+                                        />
+                                    </View>
+
+                                    {/* Placeholder */}
+                                    <Text className="text-white/65 text-[14px] font-medium ml-3 tracking-tight flex-1">
+                                        {placeholder}
+                                    </Text>
+
+                                    {/* Arrow */}
+                                    <Ionicons
+                                        name="chevron-forward"
+                                        size={13}
+                                        color="rgba(255,255,255,0.35)"
+                                    />
+                                </View>
+                            </BlurView>
+                        </TouchableOpacity>
+                    </Animated.View>
+                )}
+            </View>
+        );
+    };
+
+export default FloatingRecorder;

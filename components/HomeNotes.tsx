@@ -120,6 +120,15 @@ const NoteCard: React.FC<NoteCardProps> = ({
                 onClose={() => setMenuVisible(false)}
                 items={[
                     {
+                        id: "Copy transcript",
+                        label: "Copy transcript",
+                        icon: "copy-outline",
+                        onPress: () => {
+                            console.log("Edit");
+                        },
+                    }
+                    ,
+                    {
                         id: "edit",
                         label: "Edit Note",
                         icon: "create-outline",

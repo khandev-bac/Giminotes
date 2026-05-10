@@ -6,15 +6,26 @@ import {
     ActivityIndicator,
     PressableProps,
 } from 'react-native';
+
+import * as Haptics from 'expo-haptics';
+
 import { clsx } from 'clsx';
 
 interface ButtonProps extends PressableProps {
     title?: string;
     rightIcon?: React.ReactNode;
     onPress?: () => void;
+
     size?: 'sm' | 'lg';
+
     isLoading?: boolean;
+
     color?: string;
+
+    // NEW
+    textColor?: string;
+
+    haptic?: boolean;
 }
 
 const Button: FC<ButtonProps> = ({
@@ -24,7 +35,14 @@ const Button: FC<ButtonProps> = ({
     title,
     isLoading = false,
     color = 'bg-blue-600',
+
+    // NEW
+    textColor = 'text-white',
+
     disabled,
+
+    haptic = true,
+
     ...props
 }) => {
     const sizeStyles = {
@@ -32,9 +50,19 @@ const Button: FC<ButtonProps> = ({
         sm: `px-6 py-3 rounded-[15px]`,
     };
 
+    const handlePress = async () => {
+        if (haptic) {
+            await Haptics.impactAsync(
+                Haptics.ImpactFeedbackStyle.Heavy
+            );
+        }
+
+        onPress?.();
+    };
+
     return (
         <Pressable
-            onPress={onPress}
+            onPress={handlePress}
             disabled={disabled || isLoading}
             className={clsx(
                 'flex-row items-center justify-center',
@@ -52,7 +80,14 @@ const Button: FC<ButtonProps> = ({
                 />
             ) : (
                 <>
-                    <Text className=" font-medium">{title}</Text>
+                    <Text
+                        className={clsx(
+                            'font-medium tracking-tight',
+                            textColor
+                        )}
+                    >
+                        {title}
+                    </Text>
 
                     {rightIcon && (
                         <View className="ml-2">

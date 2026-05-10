@@ -1,241 +1,236 @@
-import React, { useRef, useEffect } from "react";
-
+import React from "react";
 import {
     View,
     Text,
     TouchableOpacity,
-    Animated,
+    ScrollView,
+    Alert,
 } from "react-native";
-
-import { BlurView } from "expo-blur";
-
 import { Ionicons } from "@expo/vector-icons";
+import { router } from "expo-router";
+import { useAuthStore } from "@/store/useAuthStore";
+import { authService } from "@/service/auth/authService";
 
-interface FloatingRecorderProps {
-    onPressInput?: () => void;
-    onPressRecord?: () => void;
+const SettingsScreen = () => {
+    const { user } = useAuthStore();
 
-    placeholder?: string;
-
-    isRecording?: boolean;
-
-    showAskButton?: boolean;
-}
-
-const FloatingRecorder: React.FC<
-    FloatingRecorderProps
-> = ({
-    onPressInput,
-    onPressRecord,
-    placeholder = "Ask anything",
-    isRecording = false,
-    showAskButton = true,
-}) => {
-        const scaleAnim = useRef(
-            new Animated.Value(1)
-        ).current;
-
-        const pulseAnim = useRef(
-            new Animated.Value(1)
-        ).current;
-
-        const inputScaleAnim = useRef(
-            new Animated.Value(1)
-        ).current;
-
-        // Recording pulse animation
-        useEffect(() => {
-            if (isRecording) {
-                Animated.loop(
-                    Animated.sequence([
-                        Animated.timing(pulseAnim, {
-                            toValue: 1.1,
-                            duration: 700,
-                            useNativeDriver: true,
-                        }),
-
-                        Animated.timing(pulseAnim, {
-                            toValue: 1,
-                            duration: 700,
-                            useNativeDriver: true,
-                        }),
-                    ])
-                ).start();
-            } else {
-                pulseAnim.setValue(1);
-            }
-        }, [isRecording]);
-
-        // Record Animation
-        const handleRecordPressIn = () => {
-            Animated.spring(scaleAnim, {
-                toValue: 0.92,
-                useNativeDriver: true,
-                friction: 8,
-                tension: 100,
-            }).start();
-        };
-
-        const handleRecordPressOut = () => {
-            Animated.spring(scaleAnim, {
-                toValue: 1,
-                useNativeDriver: true,
-                friction: 8,
-                tension: 100,
-            }).start();
-        };
-
-        // Input Animation
-        const handleInputPressIn = () => {
-            Animated.spring(inputScaleAnim, {
-                toValue: 0.97,
-                useNativeDriver: true,
-                friction: 8,
-                tension: 100,
-            }).start();
-        };
-
-        const handleInputPressOut = () => {
-            Animated.spring(inputScaleAnim, {
-                toValue: 1,
-                useNativeDriver: true,
-                friction: 8,
-                tension: 100,
-            }).start();
-        };
-
-        return (
-            <View className="absolute bottom-6 left-4 right-4 flex-row items-center gap-3">
-                {/* Record Button */}
-                <Animated.View
-                    style={{
-                        transform: [{ scale: scaleAnim }],
-                    }}
-                >
-                    <TouchableOpacity
-                        activeOpacity={0.9}
-                        onPress={onPressRecord}
-                        onPressIn={handleRecordPressIn}
-                        onPressOut={handleRecordPressOut}
-                        className="w-[72px] h-[72px] rounded-full bg-[#1A0A0A] border border-red-950 items-center justify-center"
-                        style={{
-                            shadowColor: "#000",
-                            shadowOffset: {
-                                width: 0,
-                                height: 8,
-                            },
-                            shadowOpacity: 0.28,
-                            shadowRadius: 14,
-                            elevation: 12,
-                        }}
-                    >
-                        {/* Pulse Ring */}
-                        {isRecording && (
-                            <Animated.View
-                                style={{
-                                    position: "absolute",
-                                    width: 72,
-                                    height: 72,
-                                    borderRadius: 36,
-                                    borderWidth: 2,
-                                    borderColor:
-                                        "rgba(239, 68, 68, 0.25)",
-                                    transform: [
-                                        { scale: pulseAnim },
-                                    ],
-                                    opacity:
-                                        pulseAnim.interpolate({
-                                            inputRange: [1, 1.1],
-                                            outputRange: [0.8, 0],
-                                        }),
-                                }}
-                            />
-                        )}
-
-                        {/* Inner Circle */}
-                        <View
-                            className={`w-[56px] h-[56px] rounded-full items-center justify-center ${isRecording
-                                ? "bg-red-500"
-                                : "bg-[#7F1D1D]"
-                                }`}
-                        >
-                            {isRecording ? (
-                                <View className="w-4 h-4 rounded-[6px] bg-white" />
-                            ) : (
-                                <Ionicons
-                                    name="mic"
-                                    size={24}
-                                    color="white"
-                                />
-                            )}
-                        </View>
-                    </TouchableOpacity>
-                </Animated.View>
-
-                {/* Ask Anything */}
-                {showAskButton && (
-                    <Animated.View
-                        style={{
-                            flex: 1,
-                            transform: [
-                                { scale: inputScaleAnim },
-                            ],
-                        }}
-                    >
-                        <TouchableOpacity
-                            activeOpacity={0.95}
-                            onPress={onPressInput}
-                            onPressIn={handleInputPressIn}
-                            onPressOut={handleInputPressOut}
-                            className="overflow-hidden rounded-full"
-                        >
-                            <BlurView
-                                intensity={60}
-                                tint="dark"
-                                style={{
-                                    borderRadius: 999,
-                                }}
-                            >
-                                <View
-                                    className="h-[58px] border border-white/10 rounded-full px-5 flex-row items-center bg-white/[0.08]"
-                                    style={{
-                                        shadowColor: "#000",
-                                        shadowOffset: {
-                                            width: 0,
-                                            height: 4,
-                                        },
-                                        shadowOpacity: 0.15,
-                                        shadowRadius: 8,
-                                        elevation: 6,
-                                    }}
-                                >
-                                    {/* AI Icon */}
-                                    <View className="w-8 h-8 rounded-full bg-white/10 items-center justify-center">
-                                        <Ionicons
-                                            name="sparkles"
-                                            size={14}
-                                            color="white"
-                                        />
-                                    </View>
-
-                                    {/* Placeholder */}
-                                    <Text className="text-white/65 text-[14px] font-medium ml-3 tracking-tight flex-1">
-                                        {placeholder}
-                                    </Text>
-
-                                    {/* Arrow */}
-                                    <Ionicons
-                                        name="chevron-forward"
-                                        size={13}
-                                        color="rgba(255,255,255,0.35)"
-                                    />
-                                </View>
-                            </BlurView>
-                        </TouchableOpacity>
-                    </Animated.View>
-                )}
-            </View>
+    const handleLogout = () => {
+        Alert.alert(
+            "Logout",
+            "Are you sure you want to log out?",
+            [
+                { text: "Cancel", style: "cancel" },
+                {
+                    text: "Logout",
+                    style: "destructive",
+                    onPress: async () => {
+                        await authService.logout();
+                        router.replace("/auth");
+                    },
+                },
+            ]
         );
     };
 
-export default FloatingRecorder;
+    const settings = [
+        {
+            section: "General",
+            items: [
+                {
+                    title: "Appearance",
+                    value: "Dark",
+                    icon: "moon-outline",
+                },
+                {
+                    title: "Notifications",
+                    icon: "notifications-outline",
+                },
+                {
+                    title: "Language",
+                    value: "English",
+                    icon: "language-outline",
+                },
+            ],
+        },
+        {
+            section: "Workspace",
+            items: [
+                {
+                    title: "AI Assistant",
+                    value: "Enabled",
+                    icon: "sparkles-outline",
+                },
+                {
+                    title: "Recording Limit",
+                    value: "Free Plan",
+                    icon: "mic-outline",
+                },
+                {
+                    title: "Storage",
+                    value: "1.2 GB",
+                    icon: "folder-outline",
+                },
+            ],
+        },
+        {
+            section: "Account",
+            items: [
+                {
+                    title: "Manage Subscription",
+                    value: "Free",
+                    icon: "diamond-outline",
+                },
+                {
+                    title: "Privacy",
+                    icon: "shield-checkmark-outline",
+                },
+                {
+                    title: "Logout",
+                    icon: "log-out-outline",
+                    danger: true,
+                    onPress: handleLogout,
+                },
+            ],
+        },
+    ];
+
+    const Row = ({ item }: { item: any }) => {
+        return (
+            <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={item.onPress}
+                className={`flex-row items-center px-4 py-4 rounded-[24px] mb-3 ${item.danger
+                    ? "bg-red-500/5 border border-red-500/10"
+                    : "bg-zinc-900 border border-zinc-800"
+                    }`}
+            >
+                {/* Icon */}
+                <View
+                    className={`w-11 h-11 rounded-2xl items-center justify-center ${item.danger
+                        ? "bg-red-500/10"
+                        : "bg-zinc-800"
+                        }`}
+                >
+                    <Ionicons
+                        name={item.icon}
+                        size={18}
+                        color={item.danger ? "#ef4444" : "white"}
+                    />
+                </View>
+
+                {/* Content */}
+                <View className="flex-1 ml-4">
+                    <Text
+                        className={`text-[15px] font-semibold tracking-tight ${item.danger ? "text-red-400" : "text-white"
+                            }`}
+                    >
+                        {item.title}
+                    </Text>
+
+                    {item.value && (
+                        <Text className="text-zinc-500 text-[13px] mt-0.5">
+                            {item.value}
+                        </Text>
+                    )}
+                </View>
+
+                {/* Arrow */}
+                <View className="w-8 h-8 rounded-full bg-zinc-800 items-center justify-center">
+                    <Ionicons
+                        name="chevron-forward"
+                        size={14}
+                        color="#71717a"
+                    />
+                </View>
+            </TouchableOpacity>
+        );
+    };
+
+    return (
+        <View className="flex-1 bg-black">
+            {/* Header */}
+            <View className="px-6 pt-16 pb-8 flex-row items-center justify-between">
+                <Text className="text-white text-[34px] font-bold tracking-tight">
+                    Settings
+                </Text>
+
+                <TouchableOpacity
+                    activeOpacity={0.8}
+                    onPress={() => router.back()}
+                    className="w-11 h-11 rounded-full bg-zinc-900 border border-zinc-800 items-center justify-center"
+                >
+                    <Ionicons
+                        name="close"
+                        size={20}
+                        color="white"
+                    />
+                </TouchableOpacity>
+            </View>
+
+            <ScrollView
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={{
+                    paddingHorizontal: 20,
+                    paddingBottom: 140,
+                }}
+            >
+                {/* Profile */}
+                <View className="bg-zinc-900 border border-zinc-800 rounded-[32px] p-5 mb-10">
+                    <View className="flex-row items-center">
+                        {/* Avatar */}
+                        <View className="w-16 h-16 rounded-[22px] bg-zinc-800 items-center justify-center">
+                            <Ionicons
+                                name="person"
+                                size={28}
+                                color="white"
+                            />
+                        </View>
+
+                        {/* User */}
+                        <View className="ml-4 flex-1">
+                            <Text className="text-white text-[18px] font-semibold tracking-tight">
+                                {user?.name || "Guest"}
+                            </Text>
+
+                            <Text className="text-zinc-500 text-[13px] mt-1">
+                                {user?.email || "No email provided"}
+                            </Text>
+                        </View>
+
+                        {/* Plan */}
+                        <View className="px-3 py-2 rounded-full bg-yellow-500/10 border border-yellow-500/20">
+                            <Text className="text-yellow-400 text-[12px] font-semibold">
+                                FREE
+                            </Text>
+                        </View>
+                    </View>
+                </View>
+
+                {/* Sections */}
+                {settings.map((section) => (
+                    <View
+                        key={section.section}
+                        className="mb-8"
+                    >
+                        {/* Title */}
+                        <Text className="text-zinc-500 text-[13px] font-semibold uppercase tracking-widest mb-4 px-1">
+                            {section.section}
+                        </Text>
+
+                        {/* Items */}
+                        <View>
+                            {section.items.map((item) => (
+                                <Row
+                                    key={item.title}
+                                    item={item}
+                                />
+                            ))}
+                        </View>
+                    </View>
+                ))}
+            </ScrollView>
+        </View>
+    );
+};
+
+export default SettingsScreen;

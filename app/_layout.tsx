@@ -2,6 +2,7 @@ import { Stack, useRouter, useSegments } from "expo-router";
 import { useFonts } from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect, useState } from "react";
+import { useFocusEffect } from "@react-navigation/native";
 import { tokenService } from "@/service/auth/tokenService";
 import { useAuthStore } from "@/store/useAuthStore";
 
@@ -22,12 +23,27 @@ export default function RootLayout() {
   const segments = useSegments();
   const router = useRouter();
 
+  // Check auth when app comes back to foreground
+  useFocusEffect(() => {
+    checkAuthStatus();
+  });
+
+  const checkAuthStatus = async () => {
+    try {
+      const hasValidToken = await tokenService.hasValidAccessToken();
+      setAuthenticated(hasValidToken);
+    } catch (error) {
+      console.error("Authentication check failed:", error);
+      setAuthenticated(false);
+    }
+  };
+
   // Redirect based on auth state
   useEffect(() => {
     if (!isReady) return;
 
     const inAuthGroup = segments[0] === "auth";
-    
+
     if (!isAuthenticated && !inAuthGroup) {
       router.replace("/auth");
     } else if (isAuthenticated && inAuthGroup) {
@@ -37,25 +53,18 @@ export default function RootLayout() {
 
   // Initial auth check
   useEffect(() => {
-    const checkAuth = async () => {
-      try {
-        const hasValidToken = await tokenService.hasValidAccessToken();
-        setAuthenticated(hasValidToken);
-      } catch (error) {
-        console.warn("Authentication check failed:", error);
-        setAuthenticated(false);
-      } finally {
-        setIsReady(true);
-        await SplashScreen.hideAsync();
-      }
+    const initializeApp = async () => {
+      if (!fontsLoaded && !fontError) return;
+
+      await checkAuthStatus();
+      setIsReady(true);
+      await SplashScreen.hideAsync();
     };
 
-    if (fontsLoaded || fontError) {
-      checkAuth();
-    }
+    initializeApp();
   }, [fontsLoaded, fontError]);
 
-  if ((!fontsLoaded && !fontError) || !isReady) {
+  if (!fontsLoaded || !isReady) {
     return null;
   }
 

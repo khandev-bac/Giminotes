@@ -37,6 +37,7 @@ const RecordingSheet: React.FC<RecordingSheetProps> = ({
 
     const [seconds, setSeconds] = useState(0);
     const [isRecordingState, setIsRecordingState] = useState(false);
+    const [isInitialized, setIsInitialized] = useState(false);
 
     const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
 
@@ -56,9 +57,11 @@ const RecordingSheet: React.FC<RecordingSheetProps> = ({
                 return;
             }
 
-            audioRecorder.prepareToRecordAsync();
-            audioRecorder.record();
+            // Wait for preparation to complete before recording
+            await audioRecorder.prepareToRecordAsync();
+            await audioRecorder.record();
             setIsRecordingState(true);
+            setIsInitialized(true);
 
             intervalRef.current = setInterval(() => {
                 setSeconds((prev) => {
@@ -88,6 +91,7 @@ const RecordingSheet: React.FC<RecordingSheetProps> = ({
         } catch (err) {
             console.error('Failed to start recording', err);
             Alert.alert('Error', 'Could not start recording');
+            setIsInitialized(false);
         }
     };
 
@@ -98,8 +102,11 @@ const RecordingSheet: React.FC<RecordingSheetProps> = ({
         }
         pulseAnim.stopAnimation();
 
+        if (!isInitialized) return;
+
         try {
             await audioRecorder.stop();
+            setIsInitialized(false);
         } catch (error) {
             console.error('Failed to stop recording', error);
         }
@@ -117,11 +124,15 @@ const RecordingSheet: React.FC<RecordingSheetProps> = ({
     };
 
     const handlePauseResume = async () => {
+        if (!isInitialized) {
+            console.warn('Recording not initialized');
+            return;
+        }
+
         try {
             // PAUSE
             if (isRecordingState) {
                 await audioRecorder.pause();
-
                 setIsRecordingState(false);
 
                 if (intervalRef.current) {
@@ -130,13 +141,11 @@ const RecordingSheet: React.FC<RecordingSheetProps> = ({
                 }
 
                 pulseAnim.stopAnimation();
-
                 return;
             }
 
             // RESUME
-            await audioRecorder.record();
-
+            await audioRecorder.pause();
             setIsRecordingState(true);
 
             // prevent duplicate intervals
@@ -172,13 +181,15 @@ const RecordingSheet: React.FC<RecordingSheetProps> = ({
             ).start();
 
         } catch (error) {
-            console.log(error);
+            console.error('Pause/Resume error:', error);
+            Alert.alert('Error', 'Could not pause/resume recording');
         }
     };
 
     useEffect(() => {
         if (visible) {
             setSeconds(0);
+            setIsInitialized(false);
             pulseAnim.setValue(1);
 
             Animated.parallel([
@@ -283,6 +294,7 @@ const RecordingSheet: React.FC<RecordingSheetProps> = ({
                     <TouchableOpacity
                         activeOpacity={0.75}
                         onPress={handlePauseResume}
+                        disabled={!isInitialized}
                         className="w-20 h-20 rounded-full bg-white items-center justify-center"
                     >
                         <Ionicons

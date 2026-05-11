@@ -1,3 +1,4 @@
+// tokenService.ts
 import * as SecureStore from 'expo-secure-store';
 import { jwtDecode } from 'jwt-decode';
 
@@ -6,65 +7,70 @@ const REFRESH_TOKEN_KEY = 'gimo_refresh_token';
 
 export const tokenService = {
   async saveTokens(accessToken: string, refreshToken?: string) {
-    console.log('[TokenService] Saving tokens...');
-    if (accessToken) {
-      await SecureStore.setItemAsync(ACCESS_TOKEN_KEY, accessToken);
-    }
-    if (refreshToken) {
-      await SecureStore.setItemAsync(REFRESH_TOKEN_KEY, refreshToken);
-      console.log('[TokenService] Refresh token saved');
-    } else {
-      console.log('[TokenService] No refresh token provided to save');
+    try {
+      if (accessToken) {
+        await SecureStore.setItemAsync(ACCESS_TOKEN_KEY, accessToken);
+      }
+      if (refreshToken) {
+        await SecureStore.setItemAsync(REFRESH_TOKEN_KEY, refreshToken);
+      }
+    } catch (error) {
+      console.error('[TokenService] Failed to save tokens:', error);
+      throw error;
     }
   },
 
   async getAccessToken() {
-    const token = await SecureStore.getItemAsync(ACCESS_TOKEN_KEY);
-    return token;
+    try {
+      return await SecureStore.getItemAsync(ACCESS_TOKEN_KEY);
+    } catch (error) {
+      console.error('[TokenService] Failed to get access token:', error);
+      return null;
+    }
   },
 
   async getRefreshToken() {
-    const token = await SecureStore.getItemAsync(REFRESH_TOKEN_KEY);
-    console.log(`[TokenService] Retrieved refresh token: ${token ? 'exists (length: ' + token.length + ')' : 'null/empty'}`);
-    return token;
+    try {
+      return await SecureStore.getItemAsync(REFRESH_TOKEN_KEY);
+    } catch (error) {
+      console.error('[TokenService] Failed to get refresh token:', error);
+      return null;
+    }
   },
 
   async removeTokens() {
-    console.log('[TokenService] Removing tokens');
-    await SecureStore.deleteItemAsync(ACCESS_TOKEN_KEY);
-    await SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY);
+    try {
+      await SecureStore.deleteItemAsync(ACCESS_TOKEN_KEY);
+      await SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY);
+    } catch (error) {
+      console.error('[TokenService] Failed to remove tokens:', error);
+    }
   },
 
-  isTokenExpired(token: string): boolean {
+  isTokenExpired(token: string | null): boolean {
+    if (!token) return true;
     try {
-      const decoded = jwtDecode(token);
+      const decoded = jwtDecode<{ exp?: number }>(token);
       if (!decoded.exp) return true;
-      
-      const currentTime = Date.now() / 1000;
-      return decoded.exp < currentTime;
-    } catch (error) {
+      return decoded.exp < Date.now() / 1000;
+    } catch {
       return true;
     }
   },
 
   async hasValidAccessToken(): Promise<boolean> {
     const token = await this.getAccessToken();
-    if (!token) {
-      console.log('[TokenService] No access token found');
-      return false;
-    }
-    const expired = this.isTokenExpired(token);
-    if (expired) {
-      console.log('[TokenService] Access token expired');
-    }
-    return !expired;
+    return !this.isTokenExpired(token);
   },
 
-  // Storage adapter for Zustand persist middleware
   storage: {
     getItem: async (name: string) => {
-      const value = await SecureStore.getItemAsync(name);
-      return value ? JSON.parse(value) : null;
+      try {
+        const value = await SecureStore.getItemAsync(name);
+        return value ? JSON.parse(value) : null;
+      } catch {
+        return null;
+      }
     },
     setItem: async (name: string, value: any) => {
       await SecureStore.setItemAsync(name, JSON.stringify(value));

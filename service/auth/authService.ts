@@ -46,18 +46,21 @@ export const authService = {
       if (!idToken) {
         throw new Error('No ID token received from Google');
       }
+const response = await apiClient.post('/auth/google', {
+  idToken,
+  deviceName: `${Platform.OS} ${Platform.Version}`,
+});
 
-      const response = await apiClient.post('/auth/google', {
-        idToken,
-        deviceName: `${Platform.OS} ${Platform.Version}`,
-      });
-
-      if (response.data.success) {
-        const { tokens, user } = response.data.data;
-        await tokenService.saveTokens(tokens.accessToken, tokens.refreshToken);
-        useAuthStore.getState().setUser(user);
-        return { user, success: true };
-      }
+if (response.data.success) {
+  // Correctly handle the double nested data structure
+  const { tokens, user: userData } = response.data.data.data;
+  await tokenService.saveTokens(tokens.accessToken, tokens.refreshToken);
+  
+  // Update the auth store
+  useAuthStore.getState().setUser(userData);
+  
+  return { user: userData, success: true };
+}
 
       return { success: false, message: response.data.message };
     } catch (error: any) {
@@ -83,7 +86,13 @@ export const authService = {
   async getProfile() {
     try {
       const response = await apiClient.get('/user/me');
-      return response.data;
+      if (response.data.success) {
+        // If the API follows the double-nested structure: data.data.user
+        const userData = response.data.data.data?.user || response.data.data?.user || response.data.data;
+        useAuthStore.getState().setUser(userData);
+        return userData;
+      }
+      return null;
     } catch (error) {
       console.error('Get Profile Error:', error);
       throw error;

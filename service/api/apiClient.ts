@@ -50,7 +50,8 @@ apiClient.interceptors.response.use(
           });
 
           if (response.data.success) {
-            const { accessToken, refreshToken: newRefreshToken } = response.data.data.tokens;
+            // Correctly handle the double nested data structure
+            const { accessToken, refreshToken: newRefreshToken } = response.data.data.data.tokens;
             await tokenService.saveTokens(accessToken, newRefreshToken);
 
             // Retry original request with new token

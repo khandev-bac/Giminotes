@@ -1,233 +1,218 @@
-import React from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import {
     View,
     Text,
     TouchableOpacity,
     ScrollView,
-    Alert,
+    RefreshControl,
+    ActivityIndicator,
+    Image,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useAuthStore } from "@/store/useAuthStore";
 import { authService } from "@/service/auth/authService";
 
-const SettingsScreen = () => {
-    const { user } = useAuthStore();
+const Row = ({
+    title,
+    value,
+    badge,
+    onPress,
+}: {
+    title: string;
+    value?: string;
+    badge?: string;
+    onPress?: () => void;
+}) => {
+    return (
+        <TouchableOpacity
+            activeOpacity={0.82}
+            onPress={onPress}
+            className="flex-row items-center justify-between py-5 border-b border-zinc-800"
+        >
+            {/* Left */}
+            <View className="flex-row items-center">
+                <Text className="text-white text-[17px] font-medium tracking-tight">
+                    {title}
+                </Text>
 
-    const handleLogout = () => {
-        Alert.alert(
-            "Logout",
-            "Are you sure you want to log out?",
-            [
-                { text: "Cancel", style: "cancel" },
-                {
-                    text: "Logout",
-                    style: "destructive",
-                    onPress: async () => {
-                        await authService.logout();
-                        router.replace("/auth");
-                    },
-                },
-            ]
-        );
+                {badge ? (
+                    <View className="ml-3 bg-emerald-900/60 px-2 py-1 rounded-lg">
+                        <Text className="text-emerald-300 text-[10px] font-bold">
+                            {badge}
+                        </Text>
+                    </View>
+                ) : null}
+            </View>
+
+            {/* Right */}
+            <View className="flex-row items-center">
+                {value ? (
+                    <Text className="text-zinc-400 text-[17px] mr-2">
+                        {value}
+                    </Text>
+                ) : null}
+
+                <Ionicons
+                    name="chevron-forward"
+                    size={17}
+                    color="#71717a"
+                />
+            </View>
+        </TouchableOpacity>
+    );
+};
+
+const SettingsScreen = () => {
+    const { user, logout: storeLogout } = useAuthStore();
+    const [refreshing, setRefreshing] = useState(false);
+    const [loading, setLoading] = useState(false);
+
+    const fetchProfile = useCallback(async () => {
+        try {
+            await authService.getProfile();
+        } catch (error) {
+            console.error("Failed to fetch profile:", error);
+        } finally {
+            setRefreshing(false);
+            setLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        if (!user) {
+            setLoading(true);
+            fetchProfile();
+        }
+    }, [user, fetchProfile]);
+
+    const onRefresh = useCallback(() => {
+        setRefreshing(true);
+        fetchProfile();
+    }, [fetchProfile]);
+
+    const handleLogout = async () => {
+        await authService.logout();
+        router.replace("/auth");
     };
 
-    const settings = [
+    const settingsApp = [
         {
-            section: "General",
-            items: [
-                {
-                    title: "Appearance",
-                    value: "Dark",
-                    icon: "moon-outline",
-                },
-                {
-                    title: "Notifications",
-                    icon: "notifications-outline",
-                },
-                {
-                    title: "Language",
-                    value: "English",
-                    icon: "language-outline",
-                },
-            ],
+            title: "Name",
+            value: user?.name || "Not set",
         },
         {
-            section: "Workspace",
-            items: [
-                {
-                    title: "AI Assistant",
-                    value: "Enabled",
-                    icon: "sparkles-outline",
-                },
-                {
-                    title: "Recording Limit",
-                    value: "Free Plan",
-                    icon: "mic-outline",
-                },
-                {
-                    title: "Storage",
-                    value: "1.2 GB",
-                    icon: "folder-outline",
-                },
-            ],
+            title: "Theme",
+            value: "Night",
         },
         {
-            section: "Account",
-            items: [
-                {
-                    title: "Manage Subscription",
-                    value: "Free",
-                    icon: "diamond-outline",
-                },
-                {
-                    title: "Privacy",
-                    icon: "shield-checkmark-outline",
-                },
-                {
-                    title: "Logout",
-                    icon: "log-out-outline",
-                    danger: true,
-                    onPress: handleLogout,
-                },
-            ],
+            title: "Language",
+            value: user?.language || "Detect language",
+        },
+        {
+            title: "Notifications",
         },
     ];
 
-    const Row = ({ item }: { item: any }) => {
-        return (
-            <TouchableOpacity
-                activeOpacity={0.85}
-                onPress={item.onPress}
-                className={`flex-row items-center px-4 py-4 rounded-[24px] mb-3 ${item.danger
-                    ? "bg-red-500/5 border border-red-500/10"
-                    : "bg-zinc-900 border border-zinc-800"
-                    }`}
-            >
-                {/* Icon */}
-                <View
-                    className={`w-11 h-11 rounded-2xl items-center justify-center ${item.danger
-                        ? "bg-red-500/10"
-                        : "bg-zinc-800"
-                        }`}
-                >
-                    <Ionicons
-                        name={item.icon}
-                        size={18}
-                        color={item.danger ? "#ef4444" : "white"}
-                    />
-                </View>
-
-                {/* Content */}
-                <View className="flex-1 ml-4">
-                    <Text
-                        className={`text-[15px] font-semibold tracking-tight ${item.danger ? "text-red-400" : "text-white"
-                            }`}
-                    >
-                        {item.title}
-                    </Text>
-
-                    {item.value && (
-                        <Text className="text-zinc-500 text-[13px] mt-0.5">
-                            {item.value}
-                        </Text>
-                    )}
-                </View>
-
-                {/* Arrow */}
-                <View className="w-8 h-8 rounded-full bg-zinc-800 items-center justify-center">
-                    <Ionicons
-                        name="chevron-forward"
-                        size={14}
-                        color="#71717a"
-                    />
-                </View>
-            </TouchableOpacity>
-        );
-    };
+    const settingsAccount = [
+        {
+            title: "Email",
+            value: user?.email || "Not set",
+        },
+        {
+            title: "Your plan",
+            value: user?.isPro ? "Pro" : "Free",
+        },
+        {
+            title: "Logout",
+            onPress: handleLogout,
+        },
+    ];
 
     return (
         <View className="flex-1 bg-black">
-            {/* Header */}
-            <View className="px-6 pt-16 pb-8 flex-row items-center justify-between">
-                <Text className="text-white text-[34px] font-bold tracking-tight">
-                    Settings
-                </Text>
-
-                <TouchableOpacity
-                    activeOpacity={0.8}
-                    onPress={() => router.back()}
-                    className="w-11 h-11 rounded-full bg-zinc-900 border border-zinc-800 items-center justify-center"
-                >
-                    <Ionicons
-                        name="close"
-                        size={20}
-                        color="white"
-                    />
-                </TouchableOpacity>
-            </View>
+            {/* Close */}
+            <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => router.back()}
+                className="absolute top-14 right-6 z-50 w-14 h-14 rounded-full bg-zinc-800/80 items-center justify-center"
+            >
+                <Ionicons
+                    name="close"
+                    size={28}
+                    color="white"
+                />
+            </TouchableOpacity>
 
             <ScrollView
                 showsVerticalScrollIndicator={false}
                 contentContainerStyle={{
-                    paddingHorizontal: 20,
-                    paddingBottom: 140,
+                    paddingBottom: 80,
                 }}
+                refreshControl={
+                    <RefreshControl
+                        refreshing={refreshing}
+                        onRefresh={onRefresh}
+                        tintColor="white"
+                    />
+                }
             >
-                {/* Profile */}
-                <View className="bg-zinc-900 border border-zinc-800 rounded-[32px] p-5 mb-10">
-                    <View className="flex-row items-center">
-                        {/* Avatar */}
-                        <View className="w-16 h-16 rounded-[22px] bg-zinc-800 items-center justify-center">
+                {/* Avatar */}
+                <View className="items-center pt-32">
+                    <View className="w-40 h-40 rounded-[48px] bg-zinc-900 items-center justify-center overflow-hidden">
+                        {user?.picture ? (
+                            <Image 
+                                source={{ uri: user.picture }} 
+                                className="w-full h-full"
+                                resizeMode="cover"
+                            />
+                        ) : (
                             <Ionicons
-                                name="person"
-                                size={28}
+                                name="person-outline"
+                                size={90}
                                 color="white"
                             />
-                        </View>
+                        )}
+                    </View>
+                    {loading && (
+                        <ActivityIndicator style={{ marginTop: 20 }} color="white" />
+                    )}
+                </View>
 
-                        {/* User */}
-                        <View className="ml-4 flex-1">
-                            <Text className="text-white text-[18px] font-semibold tracking-tight">
-                                {user?.name || "Guest"}
-                            </Text>
+                {/* APP */}
+                <View className="px-5 mt-14">
+                    <Text className="text-zinc-500 text-[14px] font-semibold mb-4 tracking-wide">
+                        APP
+                    </Text>
 
-                            <Text className="text-zinc-500 text-[13px] mt-1">
-                                {user?.email || "No email provided"}
-                            </Text>
-                        </View>
-
-                        {/* Plan */}
-                        <View className="px-3 py-2 rounded-full bg-yellow-500/10 border border-yellow-500/20">
-                            <Text className="text-yellow-400 text-[12px] font-semibold">
-                                FREE
-                            </Text>
-                        </View>
+                    <View className="bg-zinc-950 rounded-[30px] px-5">
+                        {settingsApp.map((item) => (
+                            <Row
+                                key={item.title}
+                                title={item.title}
+                                value={item.value}
+                            />
+                        ))}
                     </View>
                 </View>
 
-                {/* Sections */}
-                {settings.map((section) => (
-                    <View
-                        key={section.section}
-                        className="mb-8"
-                    >
-                        {/* Title */}
-                        <Text className="text-zinc-500 text-[13px] font-semibold uppercase tracking-widest mb-4 px-1">
-                            {section.section}
-                        </Text>
+                {/* ACCOUNT */}
+                <View className="px-5 mt-12">
+                    <Text className="text-zinc-500 text-[14px] font-semibold mb-4 tracking-wide">
+                        ACCOUNT
+                    </Text>
 
-                        {/* Items */}
-                        <View>
-                            {section.items.map((item) => (
-                                <Row
-                                    key={item.title}
-                                    item={item}
-                                />
-                            ))}
-                        </View>
+                    <View className="bg-zinc-950 rounded-[30px] px-5">
+                        {settingsAccount.map((item) => (
+                            <Row
+                                key={item.title}
+                                title={item.title}
+                                value={item.value}
+                                onPress={item.onPress}
+                            />
+                        ))}
                     </View>
-                ))}
+                </View>
             </ScrollView>
         </View>
     );

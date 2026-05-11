@@ -7,7 +7,7 @@ import RecordingSheet from "@/components/RecordingSheet";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   FlatList,
   Text,
@@ -15,68 +15,88 @@ import {
   SafeAreaView,
   Animated,
   useWindowDimensions,
+  ActivityIndicator,
+  RefreshControl,
 } from "react-native";
-
-const notes = [
-  {
-    id: "1",
-    title: "Meeting Notes",
-    description: "Discussed app UI improvements and animations.",
-    date: "May 10 • 10:12 AM",
-  },
-  {
-    id: "2",
-    title: "Ideas",
-    description: "Build a modern AI powered notes application.",
-    date: "May 9 • 08:45 PM",
-  },
-  {
-    id: "3",
-    title: "Shopping List",
-    description: "MacBook, Keyboard, Mouse, Monitor.",
-    date: "May 8 • 02:18 PM",
-  },
-  {
-    id: "4",
-    title: "Daily Thoughts",
-    description: "Focus more on consistency and learning.",
-    date: "May 8 • 11:37 AM",
-  },
-  {
-    id: "5",
-    title: "Project Timeline",
-    description: "Plan milestones and deliverables for Q2.",
-    date: "May 7 • 03:20 PM",
-  },
-  {
-    id: "6",
-    title: "Research Notes",
-    description: "Latest findings on user behavior and trends.",
-    date: "May 6 • 09:15 AM",
-  },
-];
+import { notesService } from "@/service/notes/notesService";
+import { useAuthStore } from "@/store/useAuthStore";
 
 export default function Index() {
+  const { user } = useAuthStore();
   // Recording Sheet State
   const [recordingVisible, setRecordingVisible] =
     useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const scrollY = new Animated.Value(0);
 
+  const [notes, setNotes] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  // Recording limits based on plan
+  const RECORDING_LIMIT = user?.isPro ? 3600 : 120; // 1 hour for pro, 2 mins for free
+  const PLAN_LABEL = user?.isPro ? "Pro: " : "Free: ";
+
+  const fetchNotes = useCallback(async () => {
+    try {
+      const response = await notesService.listNotes();
+      // Adjust based on double-nested data structure if needed
+      const notesData = response.data?.data || response.data || [];
+      setNotes(Array.isArray(notesData) ? notesData : []);
+    } catch (error) {
+      console.error("Error fetching notes:", error);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchNotes();
+  }, [fetchNotes]);
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    fetchNotes();
+  }, [fetchNotes]);
+
   const handleRecordPress = () => {
     setRecordingVisible(true);
     setIsRecording(true);
   };
 
-  const handleRecordingDone = (duration: number) => {
-    console.log(`Recording saved: ${duration}s`);
+  const handleRecordingDone = async (uri: string, duration: number) => {
+    console.log(`Recording saved: ${uri}, duration: ${duration}s`);
     setIsRecording(false);
     setRecordingVisible(false);
+    
+    try {
+      setLoading(true);
+      await notesService.uploadAudio(uri);
+      // Refresh notes after successful upload
+      fetchNotes();
+    } catch (error) {
+      console.error("Failed to upload audio:", error);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleClose = () => {
     setIsRecording(false);
     setRecordingVisible(false);
+  };
+
+  const formatDate = (dateString: string) => {
+    const date = new Date(dateString);
+    return date.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+    }) + ' • ' + date.toLocaleTimeString('en-US', {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    });
   };
 
   return (
@@ -129,54 +149,66 @@ export default function Index() {
       </View>
 
       {/* Notes List */}
-      <FlatList
-        scrollEventThrottle={16}
-        onScroll={Animated.event(
-          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-          { useNativeDriver: false }
-        )}
-        data={notes}
-        keyExtractor={(item) => item.id}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{
-          paddingBottom: 120,
-        }}
-        ItemSeparatorComponent={() => (
-          <View className="h-px bg-zinc-900 mx-4" />
-        )}
-        renderItem={({ item }) => (
-          <NoteCard
-            title={item.title}
-            description={item.description}
-            date={item.date}
-            duration="00:24"
-            extraCount={2}
-            onAudioPress={() =>
-              console.log(`Playing: ${item.title}`)
-            }
-            onMorePress={() =>
-              console.log(`More: ${item.title}`)
-            }
-          />
-        )}
-        ListEmptyComponent={
-          <View className="flex-1 items-center justify-center py-20">
-            <View className="w-16 h-16 rounded-full bg-zinc-900 items-center justify-center mb-4">
-              <Ionicons
-                name="document-outline"
-                size={28}
-                color="white"
-              />
+      {loading && !refreshing ? (
+        <View className="flex-1 items-center justify-center">
+          <ActivityIndicator color="white" />
+        </View>
+      ) : (
+        <FlatList
+          scrollEventThrottle={16}
+          onScroll={Animated.event(
+            [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+            { useNativeDriver: false }
+          )}
+          data={notes}
+          keyExtractor={(item) => item.id}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{
+            paddingBottom: 120,
+          }}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor="white"
+            />
+          }
+          ItemSeparatorComponent={() => (
+            <View className="h-px bg-zinc-900 mx-4" />
+          )}
+          renderItem={({ item }) => (
+            <NoteCard
+              title={item.title || "Untitled Note"}
+              description={item.transcript || "No transcript available"}
+              date={formatDate(item.createdAt)}
+              duration={item.duration || "00:00"}
+              onAudioPress={() =>
+                console.log(`Playing: ${item.title}`)
+              }
+              onMorePress={() =>
+                console.log(`More: ${item.title}`)
+              }
+            />
+          )}
+          ListEmptyComponent={
+            <View className="flex-1 items-center justify-center py-20">
+              <View className="w-16 h-16 rounded-full bg-zinc-900 items-center justify-center mb-4">
+                <Ionicons
+                  name="document-outline"
+                  size={28}
+                  color="white"
+                />
+              </View>
+              <Text className="text-zinc-400 text-base font-medium">
+                No notes yet
+              </Text>
+              <Text className="text-zinc-500 text-sm mt-2">
+                Start recording to create your first note
+              </Text>
             </View>
-            <Text className="text-zinc-400 text-base font-medium">
-              No notes yet
-            </Text>
-            <Text className="text-zinc-500 text-sm mt-2">
-              Start recording to create your first note
-            </Text>
-          </View>
-        }
-      />
+          }
+        />
+      )}
 
       {/* Floating Recorder */}
       <FloatingRecorder
@@ -195,8 +227,8 @@ export default function Index() {
         visible={recordingVisible}
         onClose={handleClose}
         onDone={handleRecordingDone}
-        limit={200}
-        ProOrFreeLabel="Free: "
+        limit={RECORDING_LIMIT}
+        ProOrFreeLabel={PLAN_LABEL}
       />
     </Main>
   );

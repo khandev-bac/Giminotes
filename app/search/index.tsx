@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState, useCallback } from "react";
 import {
     View,
     Text,
@@ -9,40 +9,47 @@ import {
     Platform,
     Keyboard,
     TouchableWithoutFeedback,
+    ActivityIndicator,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-
-const notes = [
-    {
-        id: "1",
-        title: "New note",
-        description: "Hhhvfghhhbbbbhgfggggggvh",
-    },
-    {
-        id: "2",
-        title: "Meeting Notes",
-        description: "Discussed app UI improvements.",
-    },
-    {
-        id: "3",
-        title: "Ideas",
-        description: "Build modern AI notes app.",
-    },
-];
+import { searchService } from "@/service/search/searchService";
 
 export default function SearchScreen() {
     const [query, setQuery] = useState("");
+    const [results, setResults] = useState<any[]>([]);
+    const [loading, setLoading] = useState(false);
 
-    const filteredNotes = useMemo(() => {
-        if (!query.trim()) return [];
+    const performSearch = useCallback(async (searchQuery: string) => {
+        if (!searchQuery.trim()) {
+            setResults([]);
+            setLoading(false);
+            return;
+        }
 
-        return notes.filter(
-            (note) =>
-                note.title.toLowerCase().includes(query.toLowerCase()) ||
-                note.description.toLowerCase().includes(query.toLowerCase())
-        );
-    }, [query]);
+        setLoading(true);
+        try {
+            const response = await searchService.search(searchQuery);
+            // Adjust based on double-nested data structure
+            const searchData = response.data?.data || response.data || [];
+            setResults(Array.isArray(searchData) ? searchData : []);
+        } catch (error) {
+            console.error("Search failed:", error);
+        } finally {
+            setLoading(false);
+        }
+    }, []);
+
+    // Debounce search
+    useEffect(() => {
+        const handler = setTimeout(() => {
+            performSearch(query);
+        }, 500);
+
+        return () => {
+            clearTimeout(handler);
+        };
+    }, [query, performSearch]);
 
     return (
         <KeyboardAvoidingView
@@ -71,6 +78,10 @@ export default function SearchScreen() {
                                     autoFocus
                                     className="flex-1 text-white text-[18px] ml-3"
                                 />
+
+                                {loading && (
+                                    <ActivityIndicator size="small" color="#71717a" />
+                                )}
                             </View>
 
                             {/* Cancel */}
@@ -90,17 +101,17 @@ export default function SearchScreen() {
                     <FlatList
                         keyboardDismissMode="on-drag"
                         keyboardShouldPersistTaps="handled"
-                        data={filteredNotes}
+                        data={results}
                         keyExtractor={(item) => item.id}
                         contentContainerStyle={{
                             paddingHorizontal: 20,
                             paddingBottom: 40,
                         }}
                         ListHeaderComponent={
-                            query ? (
+                            query && !loading ? (
                                 <Text className="text-zinc-400 text-[15px] font-medium mb-6">
-                                    {filteredNotes.length} Result
-                                    {filteredNotes.length !== 1 ? "s" : ""}
+                                    {results.length} Result
+                                    {results.length !== 1 ? "s" : ""}
                                 </Text>
                             ) : null
                         }
@@ -108,6 +119,9 @@ export default function SearchScreen() {
                             <TouchableOpacity
                                 activeOpacity={0.8}
                                 className="mb-7"
+                                onPress={() => {
+                                    // router.push(`/note/${item.id}`);
+                                }}
                             >
                                 <View className="flex-row items-start">
                                     {/* Dot */}
@@ -116,21 +130,21 @@ export default function SearchScreen() {
                                     {/* Content */}
                                     <View className="flex-1">
                                         <Text className="text-white text-[20px] font-bold tracking-tight">
-                                            {item.title}
+                                            {item.title || "Untitled Note"}
                                         </Text>
 
                                         <Text
                                             numberOfLines={1}
                                             className="text-zinc-500 text-[16px] mt-1"
                                         >
-                                            ...{item.description}
+                                            {item.transcript || item.description || "No content"}
                                         </Text>
                                     </View>
                                 </View>
                             </TouchableOpacity>
                         )}
                         ListEmptyComponent={
-                            query ? (
+                            query && !loading ? (
                                 <View className="items-center mt-24">
                                     <Ionicons
                                         name="search"
@@ -142,7 +156,7 @@ export default function SearchScreen() {
                                         No notes found
                                     </Text>
                                 </View>
-                            ) : (
+                            ) : !query ? (
                                 <View className="items-center mt-24">
                                     <Ionicons
                                         name="document-text-outline"
@@ -154,7 +168,7 @@ export default function SearchScreen() {
                                         Search your notes
                                     </Text>
                                 </View>
-                            )
+                            ) : null
                         }
                         showsVerticalScrollIndicator={false}
                     />

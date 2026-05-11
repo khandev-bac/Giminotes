@@ -52,12 +52,18 @@ const response = await apiClient.post('/auth/google', {
 });
 
 if (response.data.success) {
-  // Correctly handle the double nested data structure
-  const { tokens, user: userData } = response.data.data.data;
-  await tokenService.saveTokens(tokens.accessToken, tokens.refreshToken);
+  // Handle potentially inconsistent response structures
+  const data = response.data.data?.data || response.data.data || response.data;
+  const tokens = data?.tokens || (data?.accessToken ? data : null);
+  const userData = data?.user || (data?.id ? data : null);
+
+  if (tokens && tokens.accessToken) {
+    await tokenService.saveTokens(tokens.accessToken, tokens.refreshToken);
+  }
   
-  // Update the auth store
-  useAuthStore.getState().setUser(userData);
+  if (userData) {
+    useAuthStore.getState().setUser(userData);
+  }
   
   return { user: userData, success: true };
 }

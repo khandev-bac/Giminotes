@@ -20,6 +20,12 @@ const apiClient = axios.create({
 // Request interceptor to add the access token
 apiClient.interceptors.request.use(
   async (config) => {
+    // If Authorization is already set (e.g. in a retry), don't overwrite it
+    if (config.headers.Authorization) {
+      console.log(`[API Request] Authorization header already present for ${config.url}`);
+      return config;
+    }
+
     const token = await tokenService.getAccessToken();
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
@@ -40,6 +46,7 @@ apiClient.interceptors.response.use(
     // If error is 401 and we haven't retried yet
     if (error.response?.status === 401 && !originalRequest._retry) {
       originalRequest._retry = true;
+      console.log(`[API Response] 401 detected for ${originalRequest.url}, attempting token refresh...`);
 
       try {
         const refreshToken = await tokenService.getRefreshToken();
@@ -50,16 +57,38 @@ apiClient.interceptors.response.use(
           });
 
           if (response.data.success) {
-            // Correctly handle the double nested data structure
-            const { accessToken, refreshToken: newRefreshToken } = response.data.data.data.tokens;
-            await tokenService.saveTokens(accessToken, newRefreshToken);
+            console.log('[API Response] Token refresh successful');
+            
+            // Handle the structure: response.data.data.tokens.accessToken
+            const data = response.data.data?.data || response.data.data || response.data;
+            const tokens = data?.tokens || data;
+            
+            const accessToken = tokens?.accessToken || tokens?.access_token;
+            const newRefreshToken = tokens?.refreshToken || tokens?.refresh_token;
 
-            // Retry original request with new token
-            originalRequest.headers.Authorization = `Bearer ${accessToken}`;
-            return apiClient(originalRequest);
+            if (accessToken) {
+              const oldRefreshToken = await tokenService.getRefreshToken();
+              const refreshTokenToSave = newRefreshToken || oldRefreshToken;
+              
+              if (refreshTokenToSave) {
+                await tokenService.saveTokens(accessToken, refreshTokenToSave);
+              }
+
+              // Retry original request with new token
+              console.log(`[API Response] Retrying original request: ${originalRequest.url}`);
+              originalRequest.headers.Authorization = `Bearer ${accessToken}`;
+              return apiClient(originalRequest);
+            } else {
+              console.error('[API Response] Refresh succeeded but no access token found in response');
+            }
+          } else {
+            console.error('[API Response] Refresh failed with success=false', response.data);
           }
+        } else {
+          console.warn('[API Response] No refresh token available in storage');
         }
-      } catch (refreshError) {
+      } catch (refreshError: any) {
+        console.error('[API Response] Refresh token request failed:', refreshError.message);
         // If refresh fails, clear tokens and let the app handle logout
         await tokenService.removeTokens();
       }

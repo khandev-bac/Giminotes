@@ -5,20 +5,32 @@ const ACCESS_TOKEN_KEY = 'gimo_access_token';
 const REFRESH_TOKEN_KEY = 'gimo_refresh_token';
 
 export const tokenService = {
-  async saveTokens(accessToken: string, refreshToken: string) {
-    await SecureStore.setItemAsync(ACCESS_TOKEN_KEY, accessToken);
-    await SecureStore.setItemAsync(REFRESH_TOKEN_KEY, refreshToken);
+  async saveTokens(accessToken: string, refreshToken?: string) {
+    console.log('[TokenService] Saving tokens...');
+    if (accessToken) {
+      await SecureStore.setItemAsync(ACCESS_TOKEN_KEY, accessToken);
+    }
+    if (refreshToken) {
+      await SecureStore.setItemAsync(REFRESH_TOKEN_KEY, refreshToken);
+      console.log('[TokenService] Refresh token saved');
+    } else {
+      console.log('[TokenService] No refresh token provided to save');
+    }
   },
 
   async getAccessToken() {
-    return await SecureStore.getItemAsync(ACCESS_TOKEN_KEY);
+    const token = await SecureStore.getItemAsync(ACCESS_TOKEN_KEY);
+    return token;
   },
 
   async getRefreshToken() {
-    return await SecureStore.getItemAsync(REFRESH_TOKEN_KEY);
+    const token = await SecureStore.getItemAsync(REFRESH_TOKEN_KEY);
+    console.log(`[TokenService] Retrieved refresh token: ${token ? 'exists (length: ' + token.length + ')' : 'null/empty'}`);
+    return token;
   },
 
   async removeTokens() {
+    console.log('[TokenService] Removing tokens');
     await SecureStore.deleteItemAsync(ACCESS_TOKEN_KEY);
     await SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY);
   },
@@ -37,8 +49,15 @@ export const tokenService = {
 
   async hasValidAccessToken(): Promise<boolean> {
     const token = await this.getAccessToken();
-    if (!token) return false;
-    return !this.isTokenExpired(token);
+    if (!token) {
+      console.log('[TokenService] No access token found');
+      return false;
+    }
+    const expired = this.isTokenExpired(token);
+    if (expired) {
+      console.log('[TokenService] Access token expired');
+    }
+    return !expired;
   },
 
   // Storage adapter for Zustand persist middleware

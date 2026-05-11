@@ -117,14 +117,32 @@ const RecordingSheet: React.FC<RecordingSheetProps> = ({
     };
 
     const handlePauseResume = async () => {
-        if (audioRecorder.isRecording) {
-            audioRecorder.pause();
-            setIsRecordingState(false);
-            if (intervalRef.current) clearInterval(intervalRef.current);
-            pulseAnim.stopAnimation();
-        } else {
-            audioRecorder.record();
+        try {
+            // PAUSE
+            if (isRecordingState) {
+                await audioRecorder.pause();
+
+                setIsRecordingState(false);
+
+                if (intervalRef.current) {
+                    clearInterval(intervalRef.current);
+                    intervalRef.current = null;
+                }
+
+                pulseAnim.stopAnimation();
+
+                return;
+            }
+
+            // RESUME
+            await audioRecorder.record();
+
             setIsRecordingState(true);
+
+            // prevent duplicate intervals
+            if (intervalRef.current) {
+                clearInterval(intervalRef.current);
+            }
 
             intervalRef.current = setInterval(() => {
                 setSeconds((prev) => {
@@ -132,6 +150,7 @@ const RecordingSheet: React.FC<RecordingSheetProps> = ({
                         handleStop();
                         return limit;
                     }
+
                     return prev + 1;
                 });
             }, 1000);
@@ -143,6 +162,7 @@ const RecordingSheet: React.FC<RecordingSheetProps> = ({
                         duration: 800,
                         useNativeDriver: true,
                     }),
+
                     Animated.timing(pulseAnim, {
                         toValue: 1,
                         duration: 800,
@@ -150,6 +170,9 @@ const RecordingSheet: React.FC<RecordingSheetProps> = ({
                     }),
                 ])
             ).start();
+
+        } catch (error) {
+            console.log(error);
         }
     };
 

@@ -40,8 +40,8 @@ export default function Index() {
   const fetchNotes = useCallback(async () => {
     try {
       const response = await notesService.listNotes();
-      // Adjust based on double-nested data structure if needed
-      const notesData = response.data?.data || response.data || [];
+      // Handle various response structures: response.data.data.data, response.data.data, response.data
+      const notesData = response.data?.data?.data || response.data?.data || response.data || [];
       setNotes(Array.isArray(notesData) ? notesData : []);
     } catch (error) {
       console.error("Error fetching notes:", error);
@@ -88,6 +88,7 @@ export default function Index() {
   };
 
   const formatDate = (dateString: string) => {
+    if (!dateString) return "";
     const date = new Date(dateString);
     return date.toLocaleDateString('en-US', {
       month: 'short',
@@ -176,20 +177,35 @@ export default function Index() {
           ItemSeparatorComponent={() => (
             <View className="h-px bg-zinc-900 mx-4" />
           )}
-          renderItem={({ item }) => (
-            <NoteCard
-              title={item.title || "Untitled Note"}
-              description={item.transcript || "No transcript available"}
-              date={formatDate(item.createdAt)}
-              duration={item.duration || "00:00"}
-              onAudioPress={() =>
-                console.log(`Playing: ${item.title}`)
-              }
-              onMorePress={() =>
-                console.log(`More: ${item.title}`)
-              }
-            />
-          )}
+          renderItem={({ item }) => {
+            // Robust extraction: Handle potential inconsistencies between note objects and their entry arrays
+            // Check top-level properties first, then look into entries (or history)
+            const entries = item.entries || item.NoteEntries || (item.latestEntry ? [item.latestEntry] : null) || (item.entry ? [item.entry] : null) || [];
+            const firstEntry = entries[0] || {};
+            
+            // Prioritize data from entries if available, otherwise fallback to root fields
+            const title = firstEntry.title || item.title || "Untitled Note";
+            const transcript = firstEntry.transcript || item.transcript || item.description || "No transcript available";
+            const duration = firstEntry.duration || item.duration || "00:00";
+            
+            return (
+              <NoteCard
+                id={item.id}
+                title={title}
+                description={transcript}
+                date={formatDate(item.createdAt || firstEntry.createdAt)}
+                duration={duration}
+                extraCount={entries.length > 1 ? entries.length - 1 : 0}
+                onPress={() => {
+                  router.push(`/note/${item.id}`);
+                }}
+                onAudioPress={() =>
+                  console.log(`Playing: ${title}`)
+                }
+                onRefresh={fetchNotes}
+              />
+            );
+          }}
           ListEmptyComponent={
             <View className="flex-1 items-center justify-center py-20">
               <View className="w-16 h-16 rounded-full bg-zinc-900 items-center justify-center mb-4">

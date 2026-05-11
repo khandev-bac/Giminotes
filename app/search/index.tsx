@@ -115,34 +115,39 @@ export default function SearchScreen() {
                                 </Text>
                             ) : null
                         }
-                        renderItem={({ item }) => (
-                            <TouchableOpacity
-                                activeOpacity={0.8}
-                                className="mb-7"
-                                onPress={() => {
-                                    // router.push(`/note/${item.id}`);
-                                }}
-                            >
-                                <View className="flex-row items-start">
-                                    {/* Dot */}
-                                    <View className="w-2 h-2 rounded-full bg-zinc-500 mt-3 mr-4" />
+                        renderItem={({ item }) => {
+                            const title = item.title || item.entries?.[0]?.title || "Untitled Note";
+                            const transcript = item.transcript || item.entries?.[0]?.transcript || item.description || "No content";
+                            
+                            return (
+                                <TouchableOpacity
+                                    activeOpacity={0.8}
+                                    className="mb-7"
+                                    onPress={() => {
+                                        router.push(`/note/${item.id}`);
+                                    }}
+                                >
+                                    <View className="flex-row items-start">
+                                        {/* Dot */}
+                                        <View className="w-2 h-2 rounded-full bg-zinc-500 mt-3 mr-4" />
 
-                                    {/* Content */}
-                                    <View className="flex-1">
-                                        <Text className="text-white text-[20px] font-bold tracking-tight">
-                                            {item.title || "Untitled Note"}
-                                        </Text>
+                                        {/* Content */}
+                                        <View className="flex-1">
+                                            <Text className="text-white text-[20px] font-bold tracking-tight">
+                                                {title}
+                                            </Text>
 
-                                        <Text
-                                            numberOfLines={1}
-                                            className="text-zinc-500 text-[16px] mt-1"
-                                        >
-                                            {item.transcript || item.description || "No content"}
-                                        </Text>
+                                            <Text
+                                                numberOfLines={1}
+                                                className="text-zinc-500 text-[16px] mt-1"
+                                            >
+                                                {transcript}
+                                            </Text>
+                                        </View>
                                     </View>
-                                </View>
-                            </TouchableOpacity>
-                        )}
+                                </TouchableOpacity>
+                            );
+                        }}
                         ListEmptyComponent={
                             query && !loading ? (
                                 <View className="items-center mt-24">

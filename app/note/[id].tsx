@@ -20,6 +20,8 @@ import {
 
 import FloatingRecorder from "@/components/FloatingRecorder";
 import IconButton from "@/components/IconButton";
+import Main from "@/components/Main";
+import { notesService } from "@/service/notes/notesService";
 
 const tabs = ["Transcript", "Creation"];
 
@@ -39,17 +41,15 @@ const NoteScreen = () => {
     // Fetch Note
     useEffect(() => {
         const fetchNote = async () => {
+            if (!id || typeof id !== 'string') return;
+            
             try {
-                const response = await fetch(
-                    `https://your-api.com/notes/${id}`
-                );
-
-                const data =
-                    await response.json();
-
+                const response = await notesService.getNoteDetails(id);
+                // Adjust based on double-nested data structure if needed
+                const data = response.data?.data || response.data;
                 setNote(data);
             } catch (error) {
-                console.log(error);
+                console.error("Error fetching note details:", error);
             } finally {
                 setLoading(false);
             }
@@ -60,35 +60,54 @@ const NoteScreen = () => {
 
     if (loading) {
         return (
-            <View className="flex-1 bg-black items-center justify-center">
-                <ActivityIndicator
-                    size="large"
-                    color="white"
-                />
-            </View>
+            <Main>
+                <View className="flex-1 items-center justify-center">
+                    <ActivityIndicator
+                        size="large"
+                        color="white"
+                    />
+                </View>
+            </Main>
         );
     }
 
     if (!note) {
         return (
-            <View className="flex-1 bg-black items-center justify-center">
-                <Text className="text-white text-lg">
-                    Note not found
-                </Text>
-            </View>
+            <Main>
+                <View className="flex-1 items-center justify-center">
+                    <Text className="text-white text-lg">
+                        Note not found
+                    </Text>
+                </View>
+            </Main>
         );
     }
 
+    // Extract content from the first entry if direct properties are missing
+    const displayTitle = note.title || note.entries?.[0]?.title || "Untitled Note";
+    const displayTranscript = note.transcript || note.entries?.[0]?.transcript || "No transcript available";
+    
+    const formatDate = (dateString: string) => {
+        if (!dateString) return "";
+        const date = new Date(dateString);
+        return date.toLocaleDateString('en-US', {
+            month: 'long',
+            day: 'numeric',
+            year: 'numeric'
+        });
+    };
+
     return (
-        <View className="flex-1 bg-black">
+        <Main>
             {/* Header */}
-            <View className="px-5 pt-14 pb-6">
+            <View className="px-5 pt-8 pb-6">
                 <View className="flex-row items-center justify-between">
                     {/* Left */}
                     <IconButton
                         size="md"
                         rounded="full"
                         variant="filled"
+                        color="bg-zinc-900"
                         onPress={() => router.back()}
                         icon={
                             <Ionicons
@@ -105,6 +124,7 @@ const NoteScreen = () => {
                             size="md"
                             rounded="full"
                             variant="filled"
+                            color="bg-zinc-900"
                             icon={
                                 <Ionicons
                                     name="play"
@@ -118,6 +138,7 @@ const NoteScreen = () => {
                             size="md"
                             rounded="full"
                             variant="filled"
+                            color="bg-zinc-900"
                             icon={
                                 <Ionicons
                                     name="share-outline"
@@ -144,12 +165,12 @@ const NoteScreen = () => {
 
                 {/* Title */}
                 <Text className="text-white text-[42px] font-bold tracking-tight mt-12 leading-tight">
-                    {note.title}
+                    {displayTitle}
                 </Text>
 
                 {/* Date */}
                 <Text className="text-zinc-500 text-[16px] font-medium mt-4">
-                    {note.date}
+                    {formatDate(note.createdAt)}
                 </Text>
 
                 {/* Tabs */}
@@ -192,48 +213,55 @@ const NoteScreen = () => {
                     paddingBottom: 180,
                 }}
             >
-                {/* Transcript */}
-                <Text className="text-white text-[18px] leading-[38px] tracking-tight">
-                    {note.transcript}
-                </Text>
+                {activeTab === "Transcript" ? (
+                    <Text className="text-white text-[18px] leading-[38px] tracking-tight">
+                        {displayTranscript}
+                    </Text>
+                ) : (
+                    <View className="items-center justify-center py-20">
+                        <Text className="text-zinc-500 text-lg">
+                            AI Creations will appear here
+                        </Text>
+                    </View>
+                )}
 
-                {/* Related Notes */}
-                {note.relatedNotes?.length >
-                    0 && (
-                        <>
-                            <View className="h-[1px] bg-zinc-900 my-10" />
+                {/* Related Entries / History */}
+                {note.entries?.length > 1 && (
+                    <>
+                        <View className="h-[1px] bg-zinc-900 my-10" />
+                        <Text className="text-white text-xl font-bold mb-6">History</Text>
 
-                            {note.relatedNotes.map(
-                                (
-                                    item: any,
-                                    index: number
-                                ) => (
-                                    <TouchableOpacity
-                                        key={index}
-                                        activeOpacity={0.85}
-                                        className="mb-8"
-                                    >
-                                        <Text className="text-zinc-500 text-[15px] font-medium">
-                                            {item.date}
-                                        </Text>
+                        {note.entries.slice(1).map(
+                            (
+                                item: any,
+                                index: number
+                            ) => (
+                                <TouchableOpacity
+                                    key={item.id || index}
+                                    activeOpacity={0.85}
+                                    className="mb-8"
+                                >
+                                    <Text className="text-zinc-500 text-[15px] font-medium">
+                                        {formatDate(item.createdAt)}
+                                    </Text>
 
-                                        <Text className="text-white text-[22px] font-bold tracking-tight mt-3 leading-8">
-                                            {item.title}
-                                        </Text>
+                                    <Text className="text-white text-[22px] font-bold tracking-tight mt-3 leading-8">
+                                        {item.title || "Untitled Entry"}
+                                    </Text>
 
-                                        <Text className="text-zinc-500 text-[17px] leading-8 mt-2">
-                                            {item.description}
-                                        </Text>
-                                    </TouchableOpacity>
-                                )
-                            )}
-                        </>
-                    )}
+                                    <Text className="text-zinc-500 text-[17px] leading-8 mt-2" numberOfLines={3}>
+                                        {item.transcript}
+                                    </Text>
+                                </TouchableOpacity>
+                            )
+                        )}
+                    </>
+                )}
             </ScrollView>
 
             {/* Floating Recorder */}
             <FloatingRecorder />
-        </View>
+        </Main>
     );
 };
 

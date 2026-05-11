@@ -17,43 +17,33 @@ export default function RootLayout() {
     "GoogleSans-SemiBold": require("../assets/fonts/GoogleSans-SemiBold.ttf"),
   });
 
-  const { isAuthenticated, setAuthenticated, setUser } = useAuthStore();
+  const { isAuthenticated, setAuthenticated } = useAuthStore();
   const [isReady, setIsReady] = useState(false);
   const segments = useSegments();
   const router = useRouter();
 
+  // Redirect based on auth state
+  useEffect(() => {
+    if (!isReady) return;
+
+    const inAuthGroup = segments[0] === "auth";
+    
+    if (!isAuthenticated && !inAuthGroup) {
+      router.replace("/auth");
+    } else if (isAuthenticated && inAuthGroup) {
+      router.replace("/");
+    }
+  }, [isAuthenticated, segments, isReady]);
+
+  // Initial auth check
   useEffect(() => {
     const checkAuth = async () => {
-      // Create a promise that rejects after 5 seconds
-      const timeout = new Promise((_, reject) =>
-        setTimeout(() => reject(new Error("Auth timeout")), 5000)
-      );
-
       try {
-        // Race the auth check against the timeout
-        const hasValidToken = await Promise.race([
-          tokenService.hasValidAccessToken(),
-          timeout,
-        ]) as boolean;
-
+        const hasValidToken = await tokenService.hasValidAccessToken();
         setAuthenticated(hasValidToken);
-
-        const inAuthGroup = segments[0] === "auth";
-
-        if (!hasValidToken && !inAuthGroup) {
-          // Redirect to login if not authenticated and not in auth group
-          router.replace("/auth");
-        } else if (hasValidToken && inAuthGroup) {
-          // Redirect to index if authenticated and in auth group
-          router.replace("/");
-        }
       } catch (error) {
-        console.warn("Authentication check timed out or failed:", error);
-        // On timeout or error, default to auth screen if not already there
-        const inAuthGroup = segments[0] === "auth";
-        if (!inAuthGroup) {
-          router.replace("/auth");
-        }
+        console.warn("Authentication check failed:", error);
+        setAuthenticated(false);
       } finally {
         setIsReady(true);
         await SplashScreen.hideAsync();
@@ -63,7 +53,7 @@ export default function RootLayout() {
     if (fontsLoaded || fontError) {
       checkAuth();
     }
-  }, [fontsLoaded, fontError, segments]);
+  }, [fontsLoaded, fontError]);
 
   if ((!fontsLoaded && !fontError) || !isReady) {
     return null;
@@ -75,7 +65,7 @@ export default function RootLayout() {
         headerShown: false,
         animation: "slide_from_right",
         contentStyle: {
-          backgroundColor: "#fff",
+          backgroundColor: "#000",
         },
       }}
     />

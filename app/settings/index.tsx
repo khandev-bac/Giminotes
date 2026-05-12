@@ -12,6 +12,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useAuthStore } from "@/store/useAuthStore";
 import { authService } from "@/service/auth/authService";
+import { useApi } from "@/hooks/useApi";
 
 const Row = ({
     title,
@@ -64,24 +65,26 @@ const Row = ({
 };
 
 const SettingsScreen = () => {
-    const { user, logout: storeLogout } = useAuthStore();
+    const { user } = useAuthStore();
     const [refreshing, setRefreshing] = useState(false);
-    const [loading, setLoading] = useState(false);
 
-    const fetchProfile = useCallback(async () => {
-        try {
-            await authService.getProfile();
-        } catch (error) {
-            console.error("Failed to fetch profile:", error);
-        } finally {
+    const { loading, execute: fetchProfile } = useApi(authService.getProfile, {
+        onSuccess: () => {
             setRefreshing(false);
-            setLoading(false);
+        },
+        onError: () => {
+            setRefreshing(false);
         }
-    }, []);
+    });
+
+    const { execute: logoutApi } = useApi(authService.logout, {
+        onSuccess: () => {
+            router.replace("/auth");
+        }
+    });
 
     useEffect(() => {
         if (!user) {
-            setLoading(true);
             fetchProfile();
         }
     }, [user, fetchProfile]);
@@ -92,8 +95,7 @@ const SettingsScreen = () => {
     }, [fetchProfile]);
 
     const handleLogout = async () => {
-        await authService.logout();
-        router.replace("/auth");
+        await logoutApi();
     };
 
     const settingsApp = [
@@ -174,7 +176,7 @@ const SettingsScreen = () => {
                             />
                         )}
                     </View>
-                    {loading && (
+                    {loading && !refreshing && (
                         <ActivityIndicator style={{ marginTop: 20 }} color="white" />
                     )}
                 </View>

@@ -1,183 +1,194 @@
-import React, { useRef, useEffect } from "react";
+import React, {
+    useMemo,
+    useRef,
+    useEffect,
+    useCallback,
+} from "react";
+
 import {
-    Modal,
     TouchableOpacity,
     View,
     Text,
-    Animated,
 } from "react-native";
+
+import BottomSheet, {
+    BottomSheetView,
+    BottomSheetBackdrop,
+} from "@gorhom/bottom-sheet";
+
 import { Ionicons } from "@expo/vector-icons";
+
 import { clsx } from "clsx";
 
 interface MenuItem {
     id: string;
+
     label: string;
+
     icon: keyof typeof Ionicons.glyphMap;
+
     onPress?: () => void;
+
     danger?: boolean;
 }
 
 interface PopupMenuProps {
     visible: boolean;
+
     onClose: () => void;
+
     items: MenuItem[];
 }
 
-const PopupMenu: React.FC<PopupMenuProps> = ({
+const PopupMenu: React.FC<
+    PopupMenuProps
+> = ({
     visible,
     onClose,
     items,
 }) => {
-    const slideAnim = useRef(new Animated.Value(40)).current;
-    const fadeAnim = useRef(new Animated.Value(0)).current;
+        const bottomSheetRef =
+            useRef<BottomSheet>(null);
 
-    useEffect(() => {
-        if (visible) {
-            Animated.parallel([
-                Animated.spring(slideAnim, {
-                    toValue: 0,
-                    useNativeDriver: true,
-                    damping: 18,
-                    stiffness: 180,
-                }),
-                Animated.timing(fadeAnim, {
-                    toValue: 1,
-                    duration: 180,
-                    useNativeDriver: true,
-                }),
-            ]).start();
-        } else {
-            Animated.parallel([
-                Animated.timing(slideAnim, {
-                    toValue: 40,
-                    duration: 160,
-                    useNativeDriver: true,
-                }),
-                Animated.timing(fadeAnim, {
-                    toValue: 0,
-                    duration: 160,
-                    useNativeDriver: true,
-                }),
-            ]).start();
-        }
-    }, [visible]);
+        const snapPoints = useMemo(
+            () => ["34%"],
+            []
+        );
 
-    const handleClose = () => {
-        Animated.parallel([
-            Animated.timing(slideAnim, {
-                toValue: 40,
-                duration: 160,
-                useNativeDriver: true,
-            }),
-            Animated.timing(fadeAnim, {
-                toValue: 0,
-                duration: 160,
-                useNativeDriver: true,
-            }),
-        ]).start(() => onClose());
-    };
+        // open / close
+        useEffect(() => {
+            if (visible) {
+                bottomSheetRef.current?.snapToIndex(
+                    0
+                );
+            } else {
+                bottomSheetRef.current?.close();
+            }
+        }, [visible]);
 
-    if (!visible) return null;
+        // backdrop
+        const renderBackdrop =
+            useCallback(
+                (props: any) => (
+                    <BottomSheetBackdrop
+                        {...props}
+                        opacity={0.4}
+                        disappearsOnIndex={-1}
+                        appearsOnIndex={0}
+                    />
+                ),
+                []
+            );
 
-    return (
-        <Modal
-            visible={visible}
-            transparent
-            animationType="none"
-            onRequestClose={handleClose}
-        >
-            {/* Overlay */}
-            <Animated.View
-                style={{ opacity: fadeAnim }}
-                className="flex-1 bg-black/25 justify-end"
-            >
-                <TouchableOpacity
-                    activeOpacity={1}
-                    onPress={handleClose}
-                    className="flex-1"
-                />
-            </Animated.View>
-
-            {/* Sheet */}
-            <Animated.View
-                style={{
-                    transform: [{ translateY: slideAnim }],
+        return (
+            <BottomSheet
+                ref={bottomSheetRef}
+                index={
+                    visible ? 0 : -1
+                }
+                snapPoints={snapPoints}
+                enablePanDownToClose
+                onClose={onClose}
+                backdropComponent={
+                    renderBackdrop
+                }
+                backgroundStyle={{
+                    backgroundColor:
+                        "#09090b",
+                    borderTopLeftRadius: 26,
+                    borderTopRightRadius: 26,
+                    borderTopWidth: 1,
+                    borderColor: "#18181b",
                 }}
-                className="absolute bottom-0 left-0 right-0 bg-zinc-950 rounded-t-[26px] border-t border-zinc-900 px-5 pt-3 pb-6"
+                handleIndicatorStyle={{
+                    backgroundColor:
+                        "#3f3f46",
+                    width: 40,
+                    height: 4,
+                }}
             >
-                {/* Handle */}
-                <View className="items-center mb-5">
-                    <View className="w-10 h-1 bg-zinc-700 rounded-full" />
-                </View>
+                <BottomSheetView className="flex-1 px-5 pt-2 pb-6 bg-zinc-950 rounded-t-[26px]">
+                    {/* Menu */}
+                    <View className="gap-1.5 mt-2">
+                        {items.map((item) => (
+                            <TouchableOpacity
+                                key={item.id}
+                                activeOpacity={
+                                    0.8
+                                }
+                                onPress={() => {
+                                    item.onPress?.();
 
-                {/* Menu */}
-                <View className="gap-1.5">
-                    {items.map((item) => (
-                        <TouchableOpacity
-                            key={item.id}
-                            activeOpacity={0.8}
-                            onPress={() => {
-                                item.onPress?.();
-                                handleClose();
-                            }}
-                            className={clsx(
-                                "flex-row items-center px-4 py-3.5 rounded-2xl",
-                                item.danger
-                                    ? "bg-red-500/8"
-                                    : "bg-zinc-900"
-                            )}
-                        >
-                            {/* Icon */}
-                            <View
+                                    onClose();
+                                }}
                                 className={clsx(
-                                    "w-9 h-9 rounded-xl items-center justify-center",
+                                    "flex-row items-center px-4 py-3.5 rounded-2xl",
                                     item.danger
                                         ? "bg-red-500/10"
-                                        : "bg-zinc-800"
+                                        : "bg-zinc-900"
                                 )}
                             >
+                                {/* Icon */}
+                                <View
+                                    className={clsx(
+                                        "w-9 h-9 rounded-xl items-center justify-center",
+                                        item.danger
+                                            ? "bg-red-500/10"
+                                            : "bg-zinc-800"
+                                    )}
+                                >
+                                    <Ionicons
+                                        name={
+                                            item.icon
+                                        }
+                                        size={
+                                            17
+                                        }
+                                        color={
+                                            item.danger
+                                                ? "#ef4444"
+                                                : "#ffffff"
+                                        }
+                                    />
+                                </View>
+
+                                {/* Label */}
+                                <Text
+                                    className={clsx(
+                                        "ml-3 flex-1 text-[15px] font-medium tracking-tight",
+                                        item.danger
+                                            ? "text-red-400"
+                                            : "text-white"
+                                    )}
+                                >
+                                    {
+                                        item.label
+                                    }
+                                </Text>
+
+                                {/* Arrow */}
                                 <Ionicons
-                                    name={item.icon}
-                                    size={17}
-                                    color={item.danger ? "#ef4444" : "#ffffff"}
+                                    name="chevron-forward"
+                                    size={15}
+                                    color="#71717a"
                                 />
-                            </View>
+                            </TouchableOpacity>
+                        ))}
+                    </View>
 
-                            {/* Label */}
-                            <Text
-                                className={clsx(
-                                    "ml-3 flex-1 text-[15px] font-medium tracking-tight",
-                                    item.danger
-                                        ? "text-red-400"
-                                        : "text-white"
-                                )}
-                            >
-                                {item.label}
-                            </Text>
-
-                            {/* Chevron */}
-                            <Ionicons
-                                name="chevron-forward"
-                                size={15}
-                                color="#71717a"
-                            />
-                        </TouchableOpacity>
-                    ))}
-                </View>
-
-                {/* Cancel */}
-                <TouchableOpacity
-                    activeOpacity={0.8}
-                    onPress={handleClose}
-                    className="mt-3 py-3.5 rounded-2xl items-center bg-zinc-900"
-                >
-                    <Text className="text-white text-[15px] font-medium">
-                        Cancel
-                    </Text>
-                </TouchableOpacity>
-            </Animated.View>
-        </Modal>
-    );
-};
+                    {/* Cancel */}
+                    <TouchableOpacity
+                        activeOpacity={0.8}
+                        onPress={onClose}
+                        className="mt-3 py-3.5 rounded-2xl items-center bg-zinc-900"
+                    >
+                        <Text className="text-white text-[15px] font-medium">
+                            Cancel
+                        </Text>
+                    </TouchableOpacity>
+                </BottomSheetView>
+            </BottomSheet>
+        );
+    };
 
 export default PopupMenu;

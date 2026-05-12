@@ -1,4 +1,10 @@
-import React, { useState } from "react";
+import React, {
+    memo,
+    useCallback,
+    useMemo,
+    useState,
+} from "react";
+
 import {
     View,
     Text,
@@ -6,26 +12,39 @@ import {
     Alert,
     Share,
 } from "react-native";
+
 import { Ionicons } from "@expo/vector-icons";
-import * as Clipboard from 'expo-clipboard';
+
+import * as Clipboard from "expo-clipboard";
 
 import IconButton from "./IconButton";
 import PopupMenu from "./ModalMenu";
+
 import { notesService } from "@/service/notes/notesService";
 
 interface NoteCardProps {
     id: string;
+
     date: string;
+
     title: string;
+
     description: string;
+
     duration?: string;
+
     extraCount?: number;
+
     onPress?: () => void;
+
     onAudioPress?: () => void;
+
     onRefresh?: () => void;
 }
 
-const NoteCard: React.FC<NoteCardProps> = ({
+const NoteCardComponent: React.FC<
+    NoteCardProps
+> = ({
     id,
     date,
     title,
@@ -36,115 +55,284 @@ const NoteCard: React.FC<NoteCardProps> = ({
     onAudioPress,
     onRefresh,
 }) => {
-    const [menuVisible, setMenuVisible] = useState(false);
+        const [menuVisible, setMenuVisible] =
+            useState(false);
 
-    const handleCopyTranscript = async () => {
-        await Clipboard.setStringAsync(description);
-        setMenuVisible(false);
-        Alert.alert("Success", "Transcript copied to clipboard");
-    };
+        // copy
+        const handleCopyTranscript =
+            useCallback(async () => {
+                try {
+                    await Clipboard.setStringAsync(
+                        description
+                    );
 
-    const handleShare = async () => {
-        try {
-            await Share.share({
-                message: `${title}\n\n${description}`,
-            });
-            setMenuVisible(false);
-        } catch (error) {
-            console.error(error);
-        }
-    };
+                    setMenuVisible(
+                        false
+                    );
 
-    const handleDelete = () => {
-        Alert.alert("Delete Note", "Are you sure you want to delete this note?", [
-            { text: "Cancel" },
-            {
-                text: "Delete",
-                style: "destructive",
-                onPress: async () => {
-                    try {
-                        await notesService.deleteNote(id);
-                        setMenuVisible(false);
-                        onRefresh?.();
-                    } catch (error) {
-                        Alert.alert("Error", "Failed to delete note");
-                    }
+                    Alert.alert(
+                        "Copied",
+                        "Transcript copied to clipboard"
+                    );
+                } catch (error) {
+                    console.log(error);
+                }
+            }, [description]);
+
+        // share
+        const handleShare =
+            useCallback(async () => {
+                try {
+                    await Share.share({
+                        message: `${title}\n\n${description}`,
+                    });
+
+                    setMenuVisible(
+                        false
+                    );
+                } catch (error) {
+                    console.log(error);
+                }
+            }, [title, description]);
+
+        // delete
+        const handleDelete =
+            useCallback(() => {
+                Alert.alert(
+                    "Delete Note",
+                    "Are you sure you want to delete this note?",
+                    [
+                        {
+                            text: "Cancel",
+                            style: "cancel",
+                        },
+
+                        {
+                            text: "Delete",
+
+                            style:
+                                "destructive",
+
+                            onPress:
+                                async () => {
+                                    try {
+                                        await notesService.deleteNote(
+                                            id
+                                        );
+
+                                        setMenuVisible(
+                                            false
+                                        );
+
+                                        onRefresh?.();
+                                    } catch (error) {
+                                        Alert.alert(
+                                            "Error",
+                                            "Failed to delete note"
+                                        );
+                                    }
+                                },
+                        },
+                    ]
+                );
+            }, [id, onRefresh]);
+
+        // menu items
+        const menuItems =
+            useMemo(
+                () => [
+                    {
+                        id: "copy",
+
+                        label:
+                            "Copy transcript",
+
+                        icon: "copy-outline" as const,
+
+                        onPress:
+                            handleCopyTranscript,
+                    },
+
+                    {
+                        id: "share",
+
+                        label:
+                            "Share Note",
+
+                        icon:
+                            "share-social-outline" as const,
+
+                        onPress:
+                            handleShare,
+                    },
+
+                    {
+                        id: "delete",
+
+                        label:
+                            "Delete Note",
+
+                        icon:
+                            "trash-outline" as const,
+
+                        danger: true,
+
+                        onPress:
+                            handleDelete,
+                    },
+                ],
+                [
+                    handleCopyTranscript,
+                    handleShare,
+                    handleDelete,
+                ]
+            );
+
+        // play
+        const handlePlayPress =
+            useCallback(
+                (e: any) => {
+                    e.stopPropagation();
+
+                    onAudioPress?.();
                 },
-            },
-        ]);
-    };
+                [onAudioPress]
+            );
 
-    return (
-        <TouchableOpacity 
-            activeOpacity={0.7} 
-            onPress={onPress}
-            className="px-4 py-5"
-        >
-            <Text className="text-zinc-500 text-[11px] font-medium tracking-[1px] uppercase">
-                {date}
-            </Text>
+        // open menu
+        const handleOpenMenu =
+            useCallback(() => {
+                setMenuVisible(true);
+            }, []);
 
-            <Text className="text-white text-xl font-bold mt-2 tracking-tight">
-                {title}
-            </Text>
+        // close menu
+        const handleCloseMenu =
+            useCallback(() => {
+                setMenuVisible(false);
+            }, []);
 
-            <Text
-                numberOfLines={3}
-                className="text-zinc-400 text-[15px] leading-7 mt-2 font-regular"
-            >
-                {description}
-            </Text>
+        return (
+            <>
+                <TouchableOpacity
+                    activeOpacity={
+                        0.7
+                    }
+                    onPress={onPress}
+                    className="px-4 py-5"
+                >
+                    {/* Date */}
+                    <Text className="text-zinc-500 text-[11px] font-medium tracking-[1px] uppercase">
+                        {date}
+                    </Text>
 
-            <View className="flex-row items-center justify-between mt-5">
-                <View className="flex-row items-center">
-                    <TouchableOpacity
-                        activeOpacity={0.85}
-                        onPress={(e) => {
-                            e.stopPropagation();
-                            onAudioPress?.();
-                        }}
-                        className="flex-row items-center bg-white rounded-full pr-4"
+                    {/* Title */}
+                    <Text className="text-white text-xl font-bold mt-2 tracking-tight">
+                        {title}
+                    </Text>
+
+                    {/* Description */}
+                    <Text
+                        numberOfLines={
+                            3
+                        }
+                        className="text-zinc-400 text-[15px] leading-7 mt-2 font-regular"
                     >
+                        {description}
+                    </Text>
+
+                    {/* Bottom */}
+                    <View className="flex-row items-center justify-between mt-5">
+                        {/* Left */}
+                        <View className="flex-row items-center">
+                            {/* Play */}
+                            <TouchableOpacity
+                                activeOpacity={
+                                    0.85
+                                }
+                                onPress={
+                                    handlePlayPress
+                                }
+                                className="flex-row items-center bg-white rounded-full pr-4"
+                            >
+                                <IconButton
+                                    size="sm"
+                                    color="bg-white"
+                                    icon={
+                                        <Ionicons
+                                            name="play"
+                                            size={
+                                                13
+                                            }
+                                            color="black"
+                                        />
+                                    }
+                                />
+
+                                <Text className="text-black text-sm font-semibold -ml-1">
+                                    {
+                                        duration
+                                    }
+                                </Text>
+                            </TouchableOpacity>
+
+                            {/* Extra */}
+                            {!!extraCount && (
+                                <View className="flex-row items-center ml-3">
+                                    <Ionicons
+                                        name="albums-outline"
+                                        size={
+                                            16
+                                        }
+                                        color="#71717a"
+                                    />
+
+                                    <Text className="text-zinc-400 text-sm font-medium ml-1.5">
+                                        +
+                                        {
+                                            extraCount
+                                        }
+                                    </Text>
+                                </View>
+                            )}
+                        </View>
+
+                        {/* More */}
                         <IconButton
                             size="sm"
-                            color="bg-white"
-                            icon={<Ionicons name="play" size={13} color="black" />}
+                            rounded="full"
+                            color="bg-zinc-900"
+                            icon={
+                                <Ionicons
+                                    name="ellipsis-horizontal"
+                                    size={
+                                        18
+                                    }
+                                    color="white"
+                                />
+                            }
+                            onPress={
+                                handleOpenMenu
+                            }
                         />
-                        <Text className="text-black text-sm font-semibold -ml-1">
-                            {duration}
-                        </Text>
-                    </TouchableOpacity>
+                    </View>
+                </TouchableOpacity>
 
-                    {extraCount ? (
-                        <View className="flex-row items-center ml-3">
-                            <Ionicons name="albums-outline" size={16} color="#71717a" />
-                            <Text className="text-zinc-400 text-sm font-medium ml-1.5">
-                                +{extraCount}
-                            </Text>
-                        </View>
-                    ) : null}
-                </View>
-
-                <IconButton
-                    size="sm"
-                    rounded="full"
-                    color="bg-zinc-900"
-                    icon={<Ionicons name="ellipsis-horizontal" size={18} color="white" />}
-                    onPress={() => setMenuVisible(true)}
+                {/* Menu */}
+                <PopupMenu
+                    visible={
+                        menuVisible
+                    }
+                    onClose={
+                        handleCloseMenu
+                    }
+                    items={menuItems}
                 />
-            </View>
+            </>
+        );
+    };
 
-            <PopupMenu
-                visible={menuVisible}
-                onClose={() => setMenuVisible(false)}
-                items={[
-                    { id: "copy", label: "Copy transcript", icon: "copy-outline", onPress: handleCopyTranscript },
-                    { id: "share", label: "Share Note", icon: "share-social-outline", onPress: handleShare },
-                    { id: "delete", label: "Delete Note", icon: "trash-outline", danger: true, onPress: handleDelete },
-                ]}
-            />
-        </TouchableOpacity>
-    );
-};
+const NoteCard = memo(
+    NoteCardComponent
+);
 
 export default NoteCard;

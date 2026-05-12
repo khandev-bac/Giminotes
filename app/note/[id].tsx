@@ -22,6 +22,7 @@ import FloatingRecorder from "@/components/FloatingRecorder";
 import IconButton from "@/components/IconButton";
 import Main from "@/components/Main";
 import { notesService } from "@/service/notes/notesService";
+import { useApi } from "@/hooks/useApi";
 
 const tabs = ["Transcript", "Creation"];
 
@@ -31,34 +32,25 @@ const NoteScreen = () => {
     const [activeTab, setActiveTab] =
         useState("Transcript");
 
-    const [loading, setLoading] =
-        useState(true);
-
     const [note, setNote] = useState<any>(
         null
     );
 
+    const { loading, execute: fetchNote } = useApi(notesService.getNoteDetails, {
+        onSuccess: (response) => {
+            const data = response.data?.data || response.data;
+            setNote(data);
+        }
+    });
+
     // Fetch Note
     useEffect(() => {
-        const fetchNote = async () => {
-            if (!id || typeof id !== 'string') return;
-            
-            try {
-                const response = await notesService.getNoteDetails(id);
-                // Adjust based on double-nested data structure if needed
-                const data = response.data?.data || response.data;
-                setNote(data);
-            } catch (error) {
-                console.error("Error fetching note details:", error);
-            } finally {
-                setLoading(false);
-            }
-        };
+        if (id && typeof id === 'string') {
+            fetchNote(id);
+        }
+    }, [id, fetchNote]);
 
-        fetchNote();
-    }, [id]);
-
-    if (loading) {
+    if (loading && !note) {
         return (
             <Main>
                 <View className="flex-1 items-center justify-center">

@@ -16,6 +16,7 @@ import {
     useLocalSearchParams,
 } from "expo-router";
 import { creationService } from "@/service/creations/creationService";
+import { useApi } from "@/hooks/useApi";
 
 
 const creationTypes = [
@@ -29,9 +30,6 @@ const CreationsScreen = () => {
     const { id } =
         useLocalSearchParams();
 
-    const [loading, setLoading] =
-        useState(false);
-
     const [creations, setCreations] =
         useState<any[]>([]);
 
@@ -39,30 +37,21 @@ const CreationsScreen = () => {
 Hi, welcome to Voicenotes...
 `;
 
-    const handleGenerate = async (
-        type: string
-    ) => {
-        try {
-            setLoading(true);
-
-            const response =
-                await creationService.generateContent(
-                    id as string,
-                    transcript,
-                    type
-                );
-
-            const creation =
-                response.data || response;
-
+    const { loading, execute: generateContent } = useApi(creationService.generateContent, {
+        onSuccess: (response) => {
+            const creation = response.data || response;
             setCreations((prev) => [
                 ...prev,
                 creation,
             ]);
-        } catch (error) {
-            console.log(error);
-        } finally {
-            setLoading(false);
+        }
+    });
+
+    const handleGenerate = async (
+        type: string
+    ) => {
+        if (id && typeof id === 'string') {
+            await generateContent(id, transcript, type);
         }
     };
 

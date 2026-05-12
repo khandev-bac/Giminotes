@@ -14,42 +14,38 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { searchService } from "@/service/search/searchService";
+import { useApi } from "@/hooks/useApi";
 
 export default function SearchScreen() {
     const [query, setQuery] = useState("");
     const [results, setResults] = useState<any[]>([]);
-    const [loading, setLoading] = useState(false);
 
-    const performSearch = useCallback(async (searchQuery: string) => {
-        if (!searchQuery.trim()) {
-            setResults([]);
-            setLoading(false);
-            return;
-        }
-
-        setLoading(true);
-        try {
-            const response = await searchService.search(searchQuery);
-            // Adjust based on double-nested data structure
+    const { loading, execute: performSearch } = useApi(searchService.search, {
+        onSuccess: (response) => {
             const searchData = response.data?.data || response.data || [];
             setResults(Array.isArray(searchData) ? searchData : []);
-        } catch (error) {
-            console.error("Search failed:", error);
-        } finally {
-            setLoading(false);
+        },
+        showErrorToast: false
+    });
+
+    const handleSearch = useCallback(async (searchQuery: string) => {
+        if (!searchQuery.trim()) {
+            setResults([]);
+            return;
         }
-    }, []);
+        await performSearch(searchQuery);
+    }, [performSearch]);
 
     // Debounce search
     useEffect(() => {
         const handler = setTimeout(() => {
-            performSearch(query);
+            handleSearch(query);
         }, 500);
 
         return () => {
             clearTimeout(handler);
         };
-    }, [query, performSearch]);
+    }, [query, handleSearch]);
 
     return (
         <KeyboardAvoidingView

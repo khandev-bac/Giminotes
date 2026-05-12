@@ -18,17 +18,12 @@ import {
     router,
     useLocalSearchParams,
 } from "expo-router";
-import apiClient from "@/service/api/apiClient";
+import { notesService } from "@/service/notes/notesService";
+import { useApi } from "@/hooks/useApi";
 
 
 const NoteEditScreen = () => {
     const { id } = useLocalSearchParams();
-
-    const [loading, setLoading] =
-        useState(true);
-
-    const [saving, setSaving] =
-        useState(false);
 
     const [title, setTitle] =
         useState("");
@@ -36,58 +31,35 @@ const NoteEditScreen = () => {
     const [content, setContent] =
         useState("");
 
+    const { loading, execute: fetchNote } = useApi(notesService.getNoteDetails, {
+        onSuccess: (response) => {
+            const note = response.data?.data || response.data;
+            setTitle(note.title || "");
+            setContent(note.transcript || "");
+        }
+    });
+
+    const { loading: saving, execute: updateNote } = useApi(notesService.updateNote, {
+        successMessage: "Note updated successfully",
+        onSuccess: () => {
+            router.back();
+        }
+    });
+
     // Fetch Note
     useEffect(() => {
-        const fetchNote = async () => {
-            try {
-                const response =
-                    await apiClient.get(
-                        `/notes/${id}`
-                    );
-
-                const note =
-                    response.data.data ||
-                    response.data;
-
-                setTitle(note.title || "");
-
-                setContent(
-                    note.transcript || ""
-                );
-            } catch (error) {
-                console.log(
-                    "Fetch note error:",
-                    error
-                );
-            } finally {
-                setLoading(false);
-            }
-        };
-
-        fetchNote();
-    }, [id]);
+        if (id && typeof id === 'string') {
+            fetchNote(id);
+        }
+    }, [id, fetchNote]);
 
     // Save Note
     const handleSave = async () => {
-        try {
-            setSaving(true);
-
-            await apiClient.put(
-                `/notes/${id}`,
-                {
-                    title,
-                    transcript: content,
-                }
-            );
-
-            router.back();
-        } catch (error) {
-            console.log(
-                "Save note error:",
-                error
-            );
-        } finally {
-            setSaving(false);
+        if (id && typeof id === 'string') {
+            await updateNote(id, {
+                title,
+                transcript: content,
+            });
         }
     };
 

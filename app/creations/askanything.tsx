@@ -22,6 +22,7 @@ import {
     useLocalSearchParams,
 } from "expo-router";
 import { creationService } from "@/service/creations/creationService";
+import { useApi } from "@/hooks/useApi";
 
 
 const tabs = ["Ask", "Create"];
@@ -36,9 +37,6 @@ const AskAnythingScreen = () => {
     const [question, setQuestion] =
         useState("");
 
-    const [loading, setLoading] =
-        useState(false);
-
     const [answer, setAnswer] =
         useState("");
 
@@ -49,33 +47,17 @@ Hi, welcome to Voicenotes.
 This is your space to capture notes.
 `;
 
+    const { loading, execute: askAI } = useApi(creationService.askAI, {
+        onSuccess: (data) => {
+            const result = data.data || data;
+            setAnswer(result.answer || result.content || "");
+            setQuestion("");
+        },
+    });
+
     const handleAsk = async () => {
-        if (!question.trim()) return;
-
-        try {
-            setLoading(true);
-
-            const response =
-                await creationService.askAI(
-                    id as string,
-                    noteContent,
-                    "",
-                    question
-                );
-
-            const data =
-                response.data || response;
-
-            setAnswer(
-                data.answer ||
-                data.content ||
-                ""
-            );
-        } catch (error) {
-            console.log(error);
-        } finally {
-            setLoading(false);
-        }
+        if (!question.trim() || loading) return;
+        await askAI(id as string, noteContent, "", question);
     };
 
     return (
@@ -175,11 +157,12 @@ This is your space to capture notes.
 
                 {/* Loading */}
                 {loading && (
-                    <View className="mt-10">
+                    <View className="mt-10 items-start">
                         <ActivityIndicator
-                            size="large"
-                            color="white"
+                            size="small"
+                            color="#a1a1aa"
                         />
+                        <Text className="text-zinc-400 mt-2 font-medium">AI is thinking...</Text>
                     </View>
                 )}
 
@@ -203,6 +186,7 @@ This is your space to capture notes.
                         placeholder="Ask a question"
                         placeholderTextColor="#71717a"
                         multiline
+                        editable={!loading}
                         className="flex-1 text-white text-[18px] leading-7 max-h-[140px]"
                     />
 
@@ -211,6 +195,7 @@ This is your space to capture notes.
                         {/* Mic */}
                         <TouchableOpacity
                             activeOpacity={0.8}
+                            disabled={loading}
                             className="w-14 h-14 rounded-full bg-zinc-700 items-center justify-center mr-3"
                         >
                             <Ionicons
@@ -224,14 +209,18 @@ This is your space to capture notes.
                         <TouchableOpacity
                             activeOpacity={0.8}
                             onPress={handleAsk}
-                            disabled={loading}
-                            className="w-14 h-14 rounded-full bg-black items-center justify-center"
+                            disabled={loading || !question.trim()}
+                            className={`w-14 h-14 rounded-full items-center justify-center ${loading || !question.trim() ? 'bg-zinc-800' : 'bg-white'}`}
                         >
-                            <Ionicons
-                                name="arrow-up"
-                                size={24}
-                                color="white"
-                            />
+                            {loading ? (
+                                <ActivityIndicator size="small" color="black" />
+                            ) : (
+                                <Ionicons
+                                    name="arrow-up"
+                                    size={24}
+                                    color={loading || !question.trim() ? "#52525b" : "black"}
+                                />
+                            )}
                         </TouchableOpacity>
                     </View>
                 </View>

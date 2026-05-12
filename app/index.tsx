@@ -3,6 +3,7 @@ import Main from "@/components/Main";
 import IconButton from "@/components/IconButton";
 import FloatingRecorder from "@/components/FloatingRecorder";
 import RecordingSheet from "@/components/RecordingSheet";
+import { NoteListSkeleton } from "@/components/Skeleton";
 
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
@@ -12,14 +13,12 @@ import {
   FlatList,
   Text,
   View,
-  SafeAreaView,
   Animated,
-  useWindowDimensions,
-  ActivityIndicator,
   RefreshControl,
 } from "react-native";
 import { notesService } from "@/service/notes/notesService";
 import { useAuthStore } from "@/store/useAuthStore";
+import { useApi } from "@/hooks/useApi";
 
 export default function Index() {
   const { user } = useAuthStore();
@@ -30,34 +29,40 @@ export default function Index() {
   const scrollY = new Animated.Value(0);
 
   const [notes, setNotes] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
   // Recording limits based on plan
   const RECORDING_LIMIT = user?.isPro ? 3600 : 120; // 1 hour for pro, 2 mins for free
   const PLAN_LABEL = user?.isPro ? "Pro: " : "Free: ";
 
-  const fetchNotes = useCallback(async () => {
-    try {
-      const response = await notesService.listNotes();
-      // Handle various response structures: response.data.data.data, response.data.data, response.data
+  const { loading, execute: fetchNotes } = useApi(notesService.listNotes, {
+    onSuccess: (response) => {
       const notesData = response.data?.data?.data || response.data?.data || response.data || [];
-      setNotes(Array.isArray(notesData) ? notesData : []);
-    } catch (error) {
-      console.error("Error fetching notes:", error);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
+      const filteredNotes = Array.isArray(notesData)
+        ? notesData.filter((note: any) => note.status !== 'failed')
+        : [];
+      setNotes(filteredNotes);
+    },
+    onError: () => {
+      setNotes([]);
     }
-  }, []);
+  });
+
+  const { execute: uploadAudio, loading: isUploading } = useApi(notesService.uploadAudio, {
+    successMessage: "Note created successfully!",
+    onSuccess: () => {
+      fetchNotes();
+    }
+  });
 
   useEffect(() => {
     fetchNotes();
   }, [fetchNotes]);
 
-  const onRefresh = useCallback(() => {
+  const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    fetchNotes();
+    await fetchNotes();
+    setRefreshing(false);
   }, [fetchNotes]);
 
   const handleRecordPress = () => {
@@ -66,20 +71,9 @@ export default function Index() {
   };
 
   const handleRecordingDone = async (uri: string, duration: number) => {
-    console.log(`Recording saved: ${uri}, duration: ${duration}s`);
     setIsRecording(false);
     setRecordingVisible(false);
-    
-    try {
-      setLoading(true);
-      await notesService.uploadAudio(uri);
-      // Refresh notes after successful upload
-      fetchNotes();
-    } catch (error) {
-      console.error("Failed to upload audio:", error);
-    } finally {
-      setLoading(false);
-    }
+    await uploadAudio(uri);
   };
 
   const handleClose = () => {
@@ -103,7 +97,7 @@ export default function Index() {
   return (
     <Main>
       {/* Header */}
-      <View className="px-6 pt-8 pb-6 border-b border-zinc-900">
+      <View className="py-3 pb-3 border-b border-zinc-900">
         <View className="flex-row items-center justify-between">
           {/* Logo */}
           <View>
@@ -150,10 +144,8 @@ export default function Index() {
       </View>
 
       {/* Notes List */}
-      {loading && !refreshing ? (
-        <View className="flex-1 items-center justify-center">
-          <ActivityIndicator color="white" />
-        </View>
+      {loading && !refreshing && notes.length === 0 ? (
+        <NoteListSkeleton />
       ) : (
         <FlatList
           scrollEventThrottle={16}
@@ -178,16 +170,13 @@ export default function Index() {
             <View className="h-px bg-zinc-900 mx-4" />
           )}
           renderItem={({ item }) => {
-            // Robust extraction: Handle potential inconsistencies between note objects and their entry arrays
-            // Check top-level properties first, then look into entries (or history)
             const entries = item.entries || item.NoteEntries || (item.latestEntry ? [item.latestEntry] : null) || (item.entry ? [item.entry] : null) || [];
             const firstEntry = entries[0] || {};
-            
-            // Prioritize data from entries if available, otherwise fallback to root fields
-            const title = firstEntry.title || item.title || "Untitled Note";
-            const transcript = firstEntry.transcript || item.transcript || item.description || "No transcript available";
-            const duration = firstEntry.duration || item.duration || "00:00";
-            
+
+            const title = firstEntry.title || item.title;
+            const transcript = firstEntry.transcript || item.transcript || item.description;
+            const duration = firstEntry.duration || item.duration;
+
             return (
               <NoteCard
                 id={item.id}
@@ -226,15 +215,10 @@ export default function Index() {
         />
       )}
 
-      {/* Floating Recorder */}
       <FloatingRecorder
+        hidden={recordingVisible}
         showAskButton={false}
-        isRecording={isRecording}
-        placeholder="Ask anything..."
-        onPressInput={() => {
-          console.log("Ask Anything");
-          // router.push("/ask");
-        }}
+        isRecording={isRecording || isUploading}
         onPressRecord={handleRecordPress}
       />
 

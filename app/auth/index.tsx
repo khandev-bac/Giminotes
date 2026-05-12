@@ -1,33 +1,28 @@
-import React, { useState } from "react";
+import React from "react";
 import {
     View,
     Text,
     TouchableOpacity,
     ActivityIndicator,
-    Alert,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { authService } from "@/service/auth/authService";
 import { useRouter } from "expo-router";
+import { useApi } from "@/hooks/useApi";
 
 export default function Authentication() {
-    const [loading, setLoading] = useState(false);
     const router = useRouter();
 
-    const handleGoogleLogin = async () => {
-        setLoading(true);
-        try {
-            const result = await authService.loginWithGoogle();
+    const { loading, execute: loginWithGoogle } = useApi(authService.loginWithGoogle, {
+        onSuccess: (result) => {
             if (result.success) {
                 router.replace("/");
-            } else {
-                Alert.alert("Login Failed", result.message || "Something went wrong");
             }
-        } catch (error: any) {
-            Alert.alert("Error", error.message || "An unexpected error occurred");
-        } finally {
-            setLoading(false);
         }
+    });
+
+    const handleGoogleLogin = async () => {
+        await loginWithGoogle();
     };
 
     return (

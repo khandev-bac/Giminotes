@@ -6,11 +6,11 @@ import { Platform } from 'react-native';
 const BASE_URL = Platform.select({
   ios: 'http://localhost:3000/api/v1',
   android: 'http://10.0.2.2:3000/api/v1',
-  default: 'http://localhost:3000/api/v1',
+  default: 'http://172.18.78.246:3000/api/v1',
 });
 
 const apiClient = axios.create({
-  baseURL: BASE_URL,
+  baseURL: "http://172.18.78.246:3000/api/v1",
   timeout: 10000, // 10 seconds timeout
   headers: {
     'Content-Type': 'application/json',
@@ -20,9 +20,10 @@ const apiClient = axios.create({
 // Request interceptor to add the access token
 apiClient.interceptors.request.use(
   async (config) => {
+    console.log(`[API Request] ${config.method?.toUpperCase()} ${config.url}`);
+
     // If Authorization is already set (e.g. in a retry), don't overwrite it
     if (config.headers.Authorization) {
-      console.log(`[API Request] Authorization header already present for ${config.url}`);
       return config;
     }
 
@@ -33,14 +34,19 @@ apiClient.interceptors.request.use(
     return config;
   },
   (error) => {
+    console.error(`[API Request Error]`, error);
     return Promise.reject(error);
   }
 );
 
 // Response interceptor to handle token expiration (401 errors)
 apiClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    console.log(`[API Response] ${response.status} ${response.config.url}`);
+    return response;
+  },
   async (error) => {
+    console.error(`[API Response Error] ${error.response?.status} ${error.config?.url}`, error.response?.data);
     const originalRequest = error.config;
 
     // If error is 401 and we haven't retried yet
@@ -58,18 +64,18 @@ apiClient.interceptors.response.use(
 
           if (response.data.success) {
             console.log('[API Response] Token refresh successful');
-            
+
             // Handle the structure: response.data.data.tokens.accessToken
             const data = response.data.data?.data || response.data.data || response.data;
             const tokens = data?.tokens || data;
-            
+
             const accessToken = tokens?.accessToken || tokens?.access_token;
             const newRefreshToken = tokens?.refreshToken || tokens?.refresh_token;
 
             if (accessToken) {
               const oldRefreshToken = await tokenService.getRefreshToken();
               const refreshTokenToSave = newRefreshToken || oldRefreshToken;
-              
+
               if (refreshTokenToSave) {
                 await tokenService.saveTokens(accessToken, refreshTokenToSave);
               }

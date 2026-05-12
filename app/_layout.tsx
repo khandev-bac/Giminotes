@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 import { useFocusEffect } from "@react-navigation/native";
 import { tokenService } from "@/service/auth/tokenService";
 import { useAuthStore } from "@/store/useAuthStore";
-
+import { ToastContainer } from "@/components/Toast";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import "@/global.css";
 
 SplashScreen.preventAutoHideAsync();
@@ -69,14 +70,19 @@ export default function RootLayout() {
   }
 
   return (
-    <Stack
-      screenOptions={{
-        headerShown: false,
-        animation: "slide_from_right",
-        contentStyle: {
-          backgroundColor: "#000",
-        },
-      }}
-    />
+    <>
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            animation: "slide_from_right",
+            contentStyle: {
+              backgroundColor: "#000",
+            },
+          }}
+        />
+        <ToastContainer />
+      </GestureHandlerRootView>
+    </>
   );
 }

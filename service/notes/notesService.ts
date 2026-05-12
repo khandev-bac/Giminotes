@@ -58,6 +58,16 @@ export const notesService = {
     }
   },
 
+  async updateNote(noteId: string, data: { title?: string; transcript?: string }) {
+    try {
+      const response = await apiClient.put(`/notes/${noteId}`, data);
+      return response.data;
+    } catch (error) {
+      console.error('Update Note Error:', error);
+      throw error;
+    }
+  },
+
   async editEntry(entryId: string, data: { title?: string; transcript?: string }) {
     try {
       const response = await apiClient.patch(`/notes/entry/${entryId}`, data);

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { View } from 'react-native';
 import Animated, { 
   useAnimatedStyle, 
@@ -8,7 +8,6 @@ import Animated, {
   useSharedValue, 
   withDelay 
 } from 'react-native-reanimated';
-import { useEffect } from 'react';
 
 const SkeletonItem = ({ width, height, className }: { width: any, height: number, className?: string }) => {
   const opacity = useSharedValue(0.3);

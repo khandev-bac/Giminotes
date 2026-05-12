@@ -53,6 +53,7 @@ const RecordingSheet: React.FC<
     limit = 60,
     ProOrFreeLabel,
 }) => {
+
         const bottomSheetRef =
             useRef<BottomSheet>(null);
 
@@ -70,13 +71,15 @@ const RecordingSheet: React.FC<
                 RecordingPresets.HIGH_QUALITY
             );
 
-        const snapPoints = useMemo(
-            () => ["48%"],
-            []
-        );
+        const snapPoints =
+            useMemo(
+                () => ["48%"],
+                []
+            );
 
-        const [seconds, setSeconds] =
-            useState(0);
+        const [seconds,
+            setSeconds,
+        ] = useState(0);
 
         const [isRecording,
             setIsRecording,
@@ -90,7 +93,14 @@ const RecordingSheet: React.FC<
             setIsStopping,
         ] = useState(false);
 
-        // format time
+        // refs
+        const actionLockRef =
+            useRef(false);
+
+        const mountedRef =
+            useRef(true);
+
+        // format
         const formatTime = (
             time: number
         ) => {
@@ -109,8 +119,9 @@ const RecordingSheet: React.FC<
             return `${mins}:${secs}`;
         };
 
-        // pulse animation
+        // pulse
         const startPulse = () => {
+
             Animated.loop(
                 Animated.sequence([
                     Animated.timing(
@@ -135,53 +146,78 @@ const RecordingSheet: React.FC<
         };
 
         const stopPulse = () => {
+
             pulseAnim.stopAnimation();
 
             pulseAnim.setValue(1);
         };
 
         // timer
-        const startTimer = () => {
-            stopTimer();
+        const stopTimer =
+            useCallback(() => {
 
-            intervalRef.current =
-                setInterval(() => {
-                    setSeconds((prev) => {
-                        if (
-                            prev >= limit
-                        ) {
-                            handleStop();
-
-                            return limit;
-                        }
-
-                        return prev + 1;
-                    });
-                }, 1000);
-        };
-
-        const stopTimer = () => {
-            if (
-                intervalRef.current
-            ) {
-                clearInterval(
+                if (
                     intervalRef.current
-                );
+                ) {
+
+                    clearInterval(
+                        intervalRef.current
+                    );
+
+                    intervalRef.current =
+                        null;
+                }
+
+            }, []);
+
+        const startTimer =
+            useCallback(() => {
+
+                stopTimer();
 
                 intervalRef.current =
-                    null;
-            }
-        };
+                    setInterval(() => {
 
-        // start recording
+                        setSeconds(
+                            (
+                                prev
+                            ) => {
+
+                                if (
+                                    prev >=
+                                    limit
+                                ) {
+
+                                    handleSave();
+
+                                    return limit;
+                                }
+
+                                return (
+                                    prev +
+                                    1
+                                );
+                            }
+                        );
+
+                    }, 1000);
+
+            }, [limit]);
+
+        // start
         const handleStart =
             async () => {
+
+                if (
+                    actionLockRef.current
+                ) {
+                    return;
+                }
+
                 try {
-                    if (
-                        isPreparing
-                    ) {
-                        return;
-                    }
+
+                    actionLockRef.current =
+                        true;
 
                     setIsPreparing(
                         true
@@ -193,6 +229,7 @@ const RecordingSheet: React.FC<
                     if (
                         !permission.granted
                     ) {
+
                         Alert.alert(
                             "Permission Required",
                             "Microphone access is required."
@@ -209,6 +246,12 @@ const RecordingSheet: React.FC<
 
                     await recorder.record();
 
+                    if (
+                        !mountedRef.current
+                    ) {
+                        return;
+                    }
+
                     setIsRecording(
                         true
                     );
@@ -216,72 +259,66 @@ const RecordingSheet: React.FC<
                     startTimer();
 
                     startPulse();
+
                 } catch (error) {
+
                     console.log(
                         "Start Recording Error:",
                         error
                     );
+
                 } finally {
-                    setIsPreparing(
-                        false
+
+                    if (
+                        mountedRef.current
+                    ) {
+
+                        setIsPreparing(
+                            false
+                        );
+                    }
+
+                    setTimeout(
+                        () => {
+
+                            actionLockRef.current =
+                                false;
+
+                        },
+                        300
                     );
                 }
             };
 
-        // stop recording
-        const handleStop =
-            async () => {
-                try {
-                    if (
-                        isStopping
-                    ) {
-                        return;
-                    }
-
-                    setIsStopping(
-                        true
-                    );
-
-                    stopTimer();
-
-                    stopPulse();
-
-                    setIsRecording(
-                        false
-                    );
-
-                    if (
-                        recorder.isRecording
-                    ) {
-                        await recorder.stop();
-                    }
-                } catch (error) {
-                    console.log(
-                        "Stop Recording Error:",
-                        error
-                    );
-                } finally {
-                    setIsStopping(
-                        false
-                    );
-                }
-            };
-
-        // pause/resume
+        // pause / resume
         const handlePauseResume =
             async () => {
+
+                if (
+                    actionLockRef.current ||
+                    isPreparing ||
+                    isStopping
+                ) {
+                    return;
+                }
+
                 try {
-                    if (
-                        !recorder
-                    ) {
-                        return;
-                    }
+
+                    actionLockRef.current =
+                        true;
 
                     // pause
                     if (
                         isRecording
                     ) {
+
                         await recorder.pause();
+
+                        if (
+                            !mountedRef.current
+                        ) {
+                            return;
+                        }
 
                         setIsRecording(
                             false
@@ -291,31 +328,66 @@ const RecordingSheet: React.FC<
 
                         stopPulse();
 
-                        return;
+                    } else {
+
+                        // resume
+                        await recorder.record();
+
+                        if (
+                            !mountedRef.current
+                        ) {
+                            return;
+                        }
+
+                        setIsRecording(
+                            true
+                        );
+
+                        startTimer();
+
+                        startPulse();
                     }
 
-                    // resume
-                    await recorder.record();
-
-                    setIsRecording(
-                        true
-                    );
-
-                    startTimer();
-
-                    startPulse();
                 } catch (error) {
+
                     console.log(
                         "Pause Resume Error:",
                         error
                     );
+
+                } finally {
+
+                    setTimeout(
+                        () => {
+
+                            actionLockRef.current =
+                                false;
+
+                        },
+                        250
+                    );
                 }
             };
 
-        // save
-        const handleSave =
+        // stop
+        const handleStop =
             async () => {
+
+                if (
+                    actionLockRef.current
+                ) {
+                    return;
+                }
+
                 try {
+
+                    actionLockRef.current =
+                        true;
+
+                    setIsStopping(
+                        true
+                    );
+
                     stopTimer();
 
                     stopPulse();
@@ -324,66 +396,158 @@ const RecordingSheet: React.FC<
                         false
                     );
 
-                    if (
-                        recorder.isRecording
-                    ) {
+                    try {
+
                         await recorder.stop();
+
+                    } catch {
+                        // ignore
+                    }
+
+                } catch (error) {
+
+                    console.log(
+                        "Stop Recording Error:",
+                        error
+                    );
+
+                } finally {
+
+                    if (
+                        mountedRef.current
+                    ) {
+
+                        setIsStopping(
+                            false
+                        );
+                    }
+
+                    setTimeout(
+                        () => {
+
+                            actionLockRef.current =
+                                false;
+
+                        },
+                        250
+                    );
+                }
+            };
+
+        // save
+        const handleSave =
+            async () => {
+
+                if (
+                    actionLockRef.current ||
+                    isStopping
+                ) {
+                    return;
+                }
+
+                try {
+
+                    actionLockRef.current =
+                        true;
+
+                    setIsStopping(
+                        true
+                    );
+
+                    stopTimer();
+
+                    stopPulse();
+
+                    setIsRecording(
+                        false
+                    );
+
+                    try {
+
+                        await recorder.stop();
+
+                    } catch {
+                        // ignore
                     }
 
                     const uri =
                         recorder.uri;
 
                     if (uri) {
-                        onDone?.(
+
+                        await onDone?.(
                             uri,
                             seconds
                         );
                     }
+
                 } catch (error) {
+
                     console.log(
                         "Save Recording Error:",
                         error
                     );
+
+                } finally {
+
+                    if (
+                        mountedRef.current
+                    ) {
+
+                        setIsStopping(
+                            false
+                        );
+                    }
+
+                    setTimeout(
+                        () => {
+
+                            actionLockRef.current =
+                                false;
+
+                        },
+                        300
+                    );
                 }
             };
 
-        // open / close
+        // mount
         useEffect(() => {
+
+            mountedRef.current =
+                true;
+
             if (visible) {
-                bottomSheetRef.current?.snapToIndex(
-                    0
-                );
 
                 handleStart();
-            } else {
-                bottomSheetRef.current?.close();
-
-                handleStop();
             }
-        }, [visible]);
 
-        // cleanup
-        useEffect(() => {
             return () => {
+
+                mountedRef.current =
+                    false;
+
                 stopTimer();
+
                 stopPulse();
-                
-                // Stop recorder if our state says we're recording
-                // Guard against double-stop by using try/catch
-                if (isRecording) {
-                    try {
-                        recorder?.stop?.().catch(() => {});
-                    } catch {
-                        // Recorder already released, ignore
-                    }
+
+                try {
+
+                    recorder.stop();
+
+                } catch {
+                    // ignore
                 }
             };
-        }, [recorder, isRecording]);
+
+        }, []);
 
         // backdrop
         const renderBackdrop =
             useCallback(
-                (props: any) => (
+                (
+                    props: any
+                ) => (
                     <BottomSheetBackdrop
                         {...props}
                         appearsOnIndex={0}
@@ -395,15 +559,22 @@ const RecordingSheet: React.FC<
             );
 
         const progress =
-            (seconds / limit) * 100;
+            (seconds / limit) *
+            100;
 
         return (
             <BottomSheet
-                ref={bottomSheetRef}
-                index={-1}
-                snapPoints={snapPoints}
+                ref={
+                    bottomSheetRef
+                }
+                index={0}
+                snapPoints={
+                    snapPoints
+                }
                 enablePanDownToClose
-                onClose={onClose}
+                onClose={
+                    onClose
+                }
                 backdropComponent={
                     renderBackdrop
                 }
@@ -419,11 +590,28 @@ const RecordingSheet: React.FC<
                     width: 44,
                     height: 4,
                 }}
+                activeOffsetY={
+                    [
+                        -10,
+                        10,
+                    ]
+                }
+                failOffsetX={
+                    [
+                        -100,
+                        100,
+                    ]
+                }
+                enableHandlePanningGesture={
+                    true
+                }
             >
                 <BottomSheetView className="flex-1 bg-black px-6 pt-4 pb-10">
+
                     {/* Status */}
                     <View className="items-center mb-8">
                         <View className="flex-row items-center">
+
                             <Animated.View
                                 style={{
                                     transform:
@@ -479,10 +667,15 @@ const RecordingSheet: React.FC<
 
                     {/* Controls */}
                     <View className="flex-row items-center justify-center gap-4 mt-10 mb-8">
+
                         {/* Pause / Play */}
                         <TouchableOpacity
                             activeOpacity={
                                 0.85
+                            }
+                            disabled={
+                                isPreparing ||
+                                isStopping
                             }
                             onPress={
                                 handlePauseResume
@@ -505,6 +698,9 @@ const RecordingSheet: React.FC<
                             activeOpacity={
                                 0.85
                             }
+                            disabled={
+                                isStopping
+                            }
                             onPress={
                                 onClose
                             }
@@ -524,6 +720,10 @@ const RecordingSheet: React.FC<
                         size="lg"
                         color="bg-white"
                         textColor="text-black"
+                        disabled={
+                            isPreparing ||
+                            isStopping
+                        }
                         onPress={
                             handleSave
                         }

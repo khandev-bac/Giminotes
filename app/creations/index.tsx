@@ -41,7 +41,7 @@ const creationTypesMap = useMemo(() => {
 const CreationsScreen = () => {
     const { id } = useLocalSearchParams();
 
-    const [creations, setCreations] = useState<Array<{ id?: string; title?: string; content: string; type?: string }>>([]);
+    const [creations, setCreations] = useState<{ id?: string; title?: string; content: string; type?: string }[]>([]);
     const [transcript, setTranscript] = useState<string>("");
     const [noteTitle, setNoteTitle] = useState<string>("");
 

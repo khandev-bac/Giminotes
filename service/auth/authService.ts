@@ -112,7 +112,7 @@ export const authService = {
 
       const response = await axios.post(`${BASE_URL}/auth/refresh`, {
         refreshToken,
-      });
+      }, { timeout: 10000 });
 
       if (response.data.success) {
         const payload = extractPayload(response);

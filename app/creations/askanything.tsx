@@ -48,7 +48,7 @@ const AskAnythingScreen = () => {
     const [question, setQuestion] = useState("");
     const [answer, setAnswer] = useState("");
     const [transcript, setTranscript] = useState("");
-    const [creations, setCreations] = useState<Array<{ id?: string; title?: string; content: string; type?: string }>>([]);
+    const [creations, setCreations] = useState<{ id?: string; title?: string; content: string; type?: string }[]>([]);
 
     // Fetch note transcript
     const { execute: fetchNote } = useApi(notesService.getNote, {

@@ -62,7 +62,7 @@ apiClient.interceptors.response.use(
           // Attempt to refresh token
           const response = await axios.post(`${BASE_URL}/auth/refresh`, {
             refreshToken,
-          });
+          }, { timeout: 10000 });
 
           if (response.data.success) {
             console.log('[API Response] Token refresh successful');

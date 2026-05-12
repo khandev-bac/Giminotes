@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { useUIStore } from '@/store/useUIStore';
 
 interface UseApiOptions<T> {
@@ -18,6 +18,12 @@ export function useApi<T = any, Args extends any[] = any[]>(
   
   const addToast = useUIStore((state) => state.addToast);
 
+  // Memoize callbacks from options to prevent unnecessary re-renders
+  const onSuccessMemo = useMemo(() => options.onSuccess, [options.onSuccess]);
+  const onErrorMemo = useMemo(() => options.onError, [options.onError]);
+  const successMessageMemo = useMemo(() => options.successMessage, [options.successMessage]);
+  const showErrorToastMemo = useMemo(() => options.showErrorToast, [options.showErrorToast]);
+
   const execute = useCallback(
     async (...args: Args) => {
       try {
@@ -26,27 +32,27 @@ export function useApi<T = any, Args extends any[] = any[]>(
         const result = await apiFunc(...args);
         setData(result);
         
-        if (options.successMessage) {
-          addToast(options.successMessage, 'success');
+        if (successMessageMemo) {
+          addToast(successMessageMemo, 'success');
         }
         
-        options.onSuccess?.(result);
+        onSuccessMemo?.(result);
         return result;
       } catch (err: any) {
         const errorMessage = err.response?.data?.message || err.message || 'An unexpected error occurred';
         setError(err);
         
-        if (options.showErrorToast !== false) {
+        if (showErrorToastMemo !== false) {
           addToast(errorMessage, 'error');
         }
         
-        options.onError?.(err);
+        onErrorMemo?.(err);
         throw err;
       } finally {
         setLoading(false);
       }
     },
-    [apiFunc, options, addToast]
+    [apiFunc, addToast, onSuccessMemo, onErrorMemo, successMessageMemo, showErrorToastMemo]
   );
 
   return {

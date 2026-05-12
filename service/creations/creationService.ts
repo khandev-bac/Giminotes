@@ -1,4 +1,4 @@
-import apiClient from '../api/apiClient';
+import apiClient, { extractPayload } from '../api/apiClient';
 
 export const creationService = {
   async generateContent(noteId: string, transcript: string, type: string) {
@@ -7,7 +7,7 @@ export const creationService = {
         transcript,
         type,
       });
-      return response.data;
+      return extractPayload(response);
     } catch (error) {
       console.error('Generate Content Error:', error);
       throw error;
@@ -20,7 +20,7 @@ export const creationService = {
         transcript,
         customPrompt,
       });
-      return response.data;
+      return extractPayload(response);
     } catch (error) {
       console.error('Custom Prompt Error:', error);
       throw error;
@@ -34,7 +34,7 @@ export const creationService = {
         highlightedText,
         userQuestion,
       });
-      return response.data;
+      return extractPayload(response);
     } catch (error) {
       console.error('Ask AI Error:', error);
       throw error;

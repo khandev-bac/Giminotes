@@ -1,10 +1,11 @@
 import { Stack, useRouter, useSegments } from "expo-router";
 import { useFonts } from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useFocusEffect } from "@react-navigation/native";
 import { tokenService } from "@/service/auth/tokenService";
 import { useAuthStore } from "@/store/useAuthStore";
+import { authService } from "@/service/auth/authService";
 import { ToastContainer } from "@/components/Toast";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import "@/global.css";
@@ -24,20 +25,32 @@ export default function RootLayout() {
   const segments = useSegments();
   const router = useRouter();
 
+  const checkAuthStatus = useCallback(async () => {
+    try {
+      const hasValidAccess = await tokenService.hasValidAccessToken();
+      if (hasValidAccess) {
+        setAuthenticated(true);
+        return;
+      }
+
+      const refreshToken = await tokenService.getRefreshToken();
+      if (refreshToken && !tokenService.isTokenExpired(refreshToken)) {
+        const refreshSuccess = await authService.refreshToken();
+        setAuthenticated(refreshSuccess);
+        return;
+      }
+
+      setAuthenticated(false);
+    } catch (error) {
+      // Auth check failed, treat as unauthenticated
+      setAuthenticated(false);
+    }
+  }, []);
+
   // Check auth when app comes back to foreground
   useFocusEffect(() => {
     checkAuthStatus();
   });
-
-  const checkAuthStatus = async () => {
-    try {
-      const hasValidToken = await tokenService.hasValidAccessToken();
-      setAuthenticated(hasValidToken);
-    } catch (error) {
-      console.error("Authentication check failed:", error);
-      setAuthenticated(false);
-    }
-  };
 
   // Redirect based on auth state
   useEffect(() => {

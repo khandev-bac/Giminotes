@@ -2,12 +2,14 @@ import axios from 'axios';
 import { tokenService } from '../auth/tokenService';
 import { Platform } from 'react-native';
 
-// Use localhost for iOS simulator and 10.0.2.2 for Android emulator
-const BASE_URL = Platform.select({
+// Base URL selection: env var overrides platform defaults
+const DEFAULT_BASE_URL = Platform.select({
   ios: 'http://localhost:3000/api/v1',
   android: 'http://10.0.2.2:3000/api/v1',
   default: 'http://172.18.78.246:3000/api/v1',
 });
+
+const BASE_URL = process.env.EXPO_PUBLIC_API_URL || DEFAULT_BASE_URL;
 
 const apiClient = axios.create({
   baseURL: "http://172.18.78.246:3000/api/v1",
@@ -65,9 +67,9 @@ apiClient.interceptors.response.use(
           if (response.data.success) {
             console.log('[API Response] Token refresh successful');
 
-            // Handle the structure: response.data.data.tokens.accessToken
-            const data = response.data.data?.data || response.data.data || response.data;
-            const tokens = data?.tokens || data;
+            // Extract the payload consistently
+            const payload = extractPayload(response);
+            const tokens = payload?.tokens || payload;
 
             const accessToken = tokens?.accessToken || tokens?.access_token;
             const newRefreshToken = tokens?.refreshToken || tokens?.refresh_token;
@@ -105,3 +107,18 @@ apiClient.interceptors.response.use(
 );
 
 export default apiClient;
+
+// Helper to extract actual data from API responses that may have nested { data } wrappers
+export function extractPayload<T>(response: { data: any }): T {
+  let { data } = response;
+  if (data === null || data === undefined) return data as T;
+
+  // Unwrap nested 'data' properties (handles { data: { data: payload } } patterns)
+  let depth = 0;
+  while (data && typeof data === 'object' && !Array.isArray(data) && 'data' in data && depth < 3) {
+    data = (data as any).data;
+    depth++;
+  }
+
+  return data as T;
+}

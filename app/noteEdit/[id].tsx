@@ -1,6 +1,7 @@
 import React, {
-    useEffect,
-    useState,
+  useEffect,
+  useState,
+  useCallback,
 } from "react";
 
 import {
@@ -31,20 +32,23 @@ const NoteEditScreen = () => {
     const [content, setContent] =
         useState("");
 
-    const { loading, execute: fetchNote } = useApi(notesService.getNoteDetails, {
-        onSuccess: (response) => {
-            const note = response.data?.data || response.data;
-            setTitle(note.title || "");
-            setContent(note.transcript || "");
-        }
-    });
+     const onSuccess = useCallback((data: any) => {
+         setTitle(data.title || "");
+         setContent(data.transcript || "");
+     }, []);
+     
+     const { loading, execute: fetchNote } = useApi(notesService.getNoteDetails, {
+         onSuccess,
+     });
 
-    const { loading: saving, execute: updateNote } = useApi(notesService.updateNote, {
-        successMessage: "Note updated successfully",
-        onSuccess: () => {
-            router.back();
-        }
-    });
+     const onSuccessUpdate = useCallback(() => {
+         router.back();
+     }, []);
+     
+     const { loading: saving, execute: updateNote } = useApi(notesService.updateNote, {
+         successMessage: "Note updated successfully",
+         onSuccess: onSuccessUpdate,
+     });
 
     // Fetch Note
     useEffect(() => {

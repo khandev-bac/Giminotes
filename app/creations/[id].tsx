@@ -5,11 +5,10 @@ import {
     Text,
     TouchableOpacity,
     ScrollView,
+    ActivityIndicator,
 } from "react-native";
 
-import {
-    Ionicons,
-} from "@expo/vector-icons";
+import { Ionicons } from "@expo/vector-icons";
 
 import * as Clipboard from "expo-clipboard";
 
@@ -18,6 +17,7 @@ import {
     useLocalSearchParams,
 } from "expo-router";
 
+import Main from "@/components/Main";
 import Button from "@/components/button";
 
 const CreationReadScreen = () => {
@@ -33,9 +33,9 @@ const CreationReadScreen = () => {
     };
 
     return (
-        <View className="flex-1 bg-black">
+        <Main>
             {/* Header */}
-            <View className="px-5 pt-16 flex-row items-center justify-between">
+            <View className="px-5 pt-8 flex-row items-center justify-between border-b border-zinc-900">
                 <Text className="text-zinc-500 text-[15px]">
                     AI creation
                 </Text>
@@ -57,9 +57,7 @@ const CreationReadScreen = () => {
 
             {/* Content */}
             <ScrollView
-                showsVerticalScrollIndicator={
-                    false
-                }
+                showsVerticalScrollIndicator={false}
                 contentContainerStyle={{
                     paddingHorizontal: 20,
                     paddingTop: 26,
@@ -94,7 +92,7 @@ const CreationReadScreen = () => {
                     }
                 />
             </View>
-        </View>
+        </Main>
     );
 };
 

@@ -2,6 +2,8 @@ import { create } from 'zustand';
 
 export type ToastType = 'success' | 'error' | 'info';
 
+const TOAST_DURATION = 3000;
+
 interface Toast {
   id: string;
   message: string;
@@ -27,7 +29,7 @@ export const useUIStore = create<UIState>((set) => ({
       set((state) => ({
         toasts: state.toasts.filter((t) => t.id !== id),
       }));
-    }, 3000);
+    }, TOAST_DURATION);
   },
   removeToast: (id) =>
     set((state) => ({

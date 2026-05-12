@@ -57,7 +57,7 @@ const RecordingSheet: React.FC<
             useRef<BottomSheet>(null);
 
         const intervalRef =
-            useRef<NodeJS.Timeout | null>(
+            useRef<ReturnType<typeof setInterval> | null>(
                 null
             );
 
@@ -366,10 +366,19 @@ const RecordingSheet: React.FC<
         useEffect(() => {
             return () => {
                 stopTimer();
-
                 stopPulse();
+                
+                // Stop recorder if our state says we're recording
+                // Guard against double-stop by using try/catch
+                if (isRecording) {
+                    try {
+                        recorder?.stop?.().catch(() => {});
+                    } catch {
+                        // Recorder already released, ignore
+                    }
+                }
             };
-        }, []);
+        }, [recorder, isRecording]);
 
         // backdrop
         const renderBackdrop =

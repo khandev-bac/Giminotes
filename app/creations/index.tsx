@@ -1,6 +1,8 @@
 import React, {
-    useEffect,
-    useState,
+  useEffect,
+  useState,
+  useCallback,
+  useMemo,
 } from "react";
 
 import {
@@ -9,58 +11,80 @@ import {
     TouchableOpacity,
     ScrollView,
     ActivityIndicator,
+    Alert,
 } from "react-native";
 
 import {
     router,
     useLocalSearchParams,
 } from "expo-router";
+import { notesService } from "@/service/notes/notesService";
 import { creationService } from "@/service/creations/creationService";
 import { useApi } from "@/hooks/useApi";
-
+import Main from "@/components/Main";
 
 const creationTypes = [
-    "meeting_report",
-    "summary",
-    "email",
-    "todo_list",
+    { id: "meeting_report", label: "Meeting Report" },
+    { id: "summary", label: "Summary" },
+    { id: "email", label: "Email Draft" },
+    { id: "todo_list", label: "To-Do List" },
+    { id: "main_points", label: "Main Points" },
+    { id: "cleanup", label: "Clean Transcript" },
 ];
 
+const creationTypesMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    creationTypes.forEach(t => { map[t.id] = t.label; });
+    return map;
+}, []);
+
 const CreationsScreen = () => {
-    const { id } =
-        useLocalSearchParams();
+    const { id } = useLocalSearchParams();
 
-    const [creations, setCreations] =
-        useState<any[]>([]);
+    const [creations, setCreations] = useState<Array<{ id?: string; title?: string; content: string; type?: string }>>([]);
+    const [transcript, setTranscript] = useState<string>("");
+    const [noteTitle, setNoteTitle] = useState<string>("");
 
-    const transcript = `
-Hi, welcome to Voicenotes...
-`;
-
-    const { loading, execute: generateContent } = useApi(creationService.generateContent, {
-        onSuccess: (response) => {
-            const creation = response.data || response;
-            setCreations((prev) => [
-                ...prev,
-                creation,
-            ]);
-        }
+    // Fetch note transcript
+    const { loading: noteLoading, execute: fetchNote } = useApi(notesService.getNote, {
+        onSuccess: (data) => {
+            setTranscript(data.entries?.[0]?.transcript || data.transcript || "");
+            setNoteTitle(data.title || data.entries?.[0]?.title || "Untitled");
+        },
+        showErrorToast: true,
     });
 
-    const handleGenerate = async (
-        type: string
-    ) => {
+    useEffect(() => {
         if (id && typeof id === 'string') {
-            await generateContent(id, transcript, type);
+            fetchNote(id);
+        }
+    }, [id]);
+
+    const onSuccess = useCallback((data: any) => {
+        // API returns { creation, usage } in data
+        if (data?.creation) {
+            setCreations((prev) => [...prev, data.creation]);
+        }
+    }, []);
+
+    const { loading: creating, execute: generateContent } = useApi(creationService.generateContent, {
+        onSuccess: onSuccess,
+    });
+
+    const handleGenerate = async (type: string) => {
+        if (!transcript.trim()) {
+            Alert.alert("Error", "Transcript not available yet");
+            return;
+        }
+        if (id && typeof id === 'string') {
+            await generateContent(id, transcript, type.toUpperCase());
         }
     };
 
     return (
-        <View className="flex-1 bg-black">
+        <Main>
             <ScrollView
-                showsVerticalScrollIndicator={
-                    false
-                }
+                showsVerticalScrollIndicator={false}
                 contentContainerStyle={{
                     paddingHorizontal: 20,
                     paddingTop: 70,
@@ -74,88 +98,81 @@ Hi, welcome to Voicenotes...
 
                 <Text className="text-zinc-500 text-[16px] mt-3 leading-7">
                     Generate AI outputs from your
-                    transcript.
+                    {noteTitle ? ` "${noteTitle}"` : " transcript"}.
+                </Text>
+
+                <Text className="text-zinc-500 text-[16px] mt-3 leading-7">
+                    Generate AI outputs from your
+                    {noteTitle ? ` "${noteTitle}"` : " transcript"}.
                 </Text>
 
                 {/* Generate Buttons */}
                 <View className="mt-10">
                     {creationTypes.map((type) => (
                         <TouchableOpacity
-                            key={type}
+                            key={type.id}
                             activeOpacity={0.85}
-                            disabled={loading}
-                            onPress={() =>
-                                handleGenerate(type)
-                            }
-                            className="bg-zinc-900 rounded-[24px] px-5 py-5 mb-4"
+                            disabled={creating || !transcript}
+                            onPress={() => handleGenerate(type.id)}
+                            className={`${creating && !creations.some(c => c.type === type.id) ? 'opacity-60' : ''} bg-zinc-900 rounded-[24px] px-5 py-5 mb-4`}
                         >
                             <Text className="text-white text-[17px] font-semibold capitalize">
-                                Generate{" "}
-                                {type.replaceAll(
-                                    "_",
-                                    " "
-                                )}
+                                Generate {type.label}
                             </Text>
                         </TouchableOpacity>
                     ))}
                 </View>
 
-                {/* Loading */}
-                {loading && (
-                    <ActivityIndicator
-                        size="large"
-                        color="white"
-                        style={{
-                            marginTop: 30,
-                        }}
-                    />
+                {/* Loading indicator for generation */}
+                {creating && (
+                    <View className="items-center mt-6">
+                        <ActivityIndicator size="small" color="white" />
+                        <Text className="text-zinc-400 mt-2 font-medium">AI is generating...</Text>
+                    </View>
                 )}
 
                 {/* Results */}
-                <View className="mt-10">
-                    {creations.map(
-                        (item, index) => (
-                            <TouchableOpacity
-                                key={index}
-                                activeOpacity={0.85}
-                                onPress={() =>
-                                    router.push({
-                                        pathname:
-                                            "/creations/[id]",
-
-                                        params: {
-                                            id:
-                                                item.id ||
-                                                index.toString(),
-
-                                            content:
-                                                item.content,
-
-                                            title:
-                                                item.title ||
-                                                "Creation",
-                                        },
-                                    })
-                                }
-                                className="bg-zinc-900 rounded-[28px] p-6 mb-5"
-                            >
-                                <Text className="text-white text-[18px] font-bold">
-                                    {item.title ||
-                                        "Creation"}
-                                </Text>
-
-                                <Text
-                                    numberOfLines={4}
-                                    className="text-zinc-300 text-[16px] leading-8 mt-5"
-                                >
-                                    {item.content}
-                                </Text>
-                            </TouchableOpacity>
-                        )
-                    )}
-                </View>
-            </ScrollView>
+{creations.length > 0 && (
+    <>
+        <Text className="text-zinc-500 text-[14px] font-semibold mt-12 mb-4 tracking-[1px]">
+            RESULTS
+        </Text>
+        <View className="mt-2">
+            {creations.map((item, index) => {
+                const typeLabel = item.type ? creationTypesMap[item.type as string] || item.type : "Creation";
+                return (
+                    <TouchableOpacity
+                        key={index}
+                        activeOpacity={0.85}
+                        onPress={() =>
+                            router.push({
+                                pathname: "/creations/[id]",
+                                params: {
+                                    id: item.id || index.toString(),
+                                    content: item.content,
+                                    title: item.title || typeLabel,
+                                },
+                            })
+                        }
+                        className="bg-zinc-900 rounded-[28px] p-6 mb-5"
+                    >
+                        <Text className="text-white text-[18px] font-bold">
+                            {item.title || typeLabel}
+                        </Text>
+                        <Text
+                            numberOfLines={4}
+                            className="text-zinc-300 text-[16px] leading-8 mt-5"
+                        >
+                            {item.content}
+                        </Text>
+                    </TouchableOpacity>
+                );
+            })}
         </View>
+    </>
+)}
+            </ScrollView>
+        </Main>
     );
 };
 

@@ -13,14 +13,15 @@ import {
     Share,
 } from "react-native";
 
-import { Ionicons } from "@expo/vector-icons";
-
 import * as Clipboard from "expo-clipboard";
 
 import IconButton from "./IconButton";
-import PopupMenu from "./ModalMenu";
+import PopupMenu from "./PopupMenu";
 
 import { notesService } from "@/service/notes/notesService";
+
+import { router } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
 
 interface NoteCardProps {
     id: string;
@@ -95,6 +96,12 @@ const NoteCardComponent: React.FC<
                 }
             }, [title, description]);
 
+        // edit
+        const handleEdit = useCallback(() => {
+            router.push(`/noteEdit/${id}`);
+            setMenuVisible(false);
+        }, [id]);
+
         // delete
         const handleDelete =
             useCallback(() => {
@@ -167,6 +174,19 @@ const NoteCardComponent: React.FC<
                     },
 
                     {
+                        id: "edit",
+
+                        label:
+                            "Edit Note",
+
+                        icon:
+                            "create-outline" as const,
+
+                        onPress:
+                            handleEdit,
+                    },
+
+                    {
                         id: "delete",
 
                         label:
@@ -184,6 +204,7 @@ const NoteCardComponent: React.FC<
                 [
                     handleCopyTranscript,
                     handleShare,
+                    handleEdit,
                     handleDelete,
                 ]
             );

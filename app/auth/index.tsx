@@ -15,7 +15,7 @@ export default function Authentication() {
 
     const { loading, execute: loginWithGoogle } = useApi(authService.loginWithGoogle, {
         onSuccess: (result) => {
-            if (result.success) {
+            if (result?.success) {
                 router.replace("/");
             }
         }

@@ -1,4 +1,4 @@
-import apiClient from '../api/apiClient';
+import apiClient, { extractPayload } from '../api/apiClient';
 
 export const searchService = {
   async search(query: string) {
@@ -6,7 +6,7 @@ export const searchService = {
       const response = await apiClient.get('/search/', {
         params: { query },
       });
-      return response.data;
+      return extractPayload(response);
     } catch (error) {
       console.error('Search Error:', error);
       throw error;

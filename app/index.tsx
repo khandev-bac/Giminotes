@@ -50,7 +50,9 @@ import {
 } from "@/components/Skeleton";
 
 
-// empty
+// ============================================
+// EMPTY STATE
+// ============================================
 const EmptyState = memo(() => (
   <View className="items-center justify-center mt-28">
 
@@ -67,7 +69,9 @@ const EmptyState = memo(() => (
 ));
 
 
-// item
+// ============================================
+// NOTE ITEM
+// ============================================
 const NoteItem = memo(
   ({
     item,
@@ -121,9 +125,14 @@ const NoteItem = memo(
 );
 
 
+// ============================================
+// MAIN SCREEN
+// ============================================
 export default function Index() {
 
-  // auth
+  // ============================================
+  // AUTH & SUBSCRIPTION
+  // ============================================
   const { user } =
     useAuthStore();
 
@@ -132,7 +141,9 @@ export default function Index() {
       user?.isPro
     );
 
-  // plan
+  // ============================================
+  // PLAN LIMITS
+  // ============================================
   const RECORDING_LIMIT =
     isPro
       ? 60 * 60
@@ -143,7 +154,9 @@ export default function Index() {
       ? "Pro • "
       : "Free • ";
 
-  // state
+  // ============================================
+  // STATE
+  // ============================================
   const [notes,
     setNotes,
   ] = useState<any[]>(
@@ -177,7 +190,9 @@ export default function Index() {
     null
   );
 
-  // fetch
+  // ============================================
+  // FETCH NOTES
+  // ============================================
   const fetchNotes =
     useCallback(
       async () => {
@@ -216,12 +231,16 @@ export default function Index() {
       []
     );
 
-  // initial
+  // ============================================
+  // INITIALIZE
+  // ============================================
   useEffect(() => {
     fetchNotes();
-  }, []);
+  }, [fetchNotes]);
 
-  // navigate
+  // ============================================
+  // NAVIGATION: Safe route push
+  // ============================================
   const navigate =
     useCallback(
       (
@@ -241,7 +260,9 @@ export default function Index() {
       []
     );
 
-  // play audio
+  // ============================================
+  // AUDIO PLAYBACK
+  // ============================================
   const handlePlayAudio =
     useCallback(
       async (
@@ -279,7 +300,9 @@ export default function Index() {
       []
     );
 
-  // open menu
+  // ============================================
+  // MENU: Open
+  // ============================================
   const openMenu =
     useCallback(
       (
@@ -298,7 +321,9 @@ export default function Index() {
       []
     );
 
-  // close menu
+  // ============================================
+  // MENU: Close
+  // ============================================
   const closeMenu =
     useCallback(
       () => {
@@ -322,8 +347,9 @@ export default function Index() {
       []
     );
 
-  // menu items
-  // menu items
+  // ============================================
+  // MENU ITEMS: Memoized with safe navigation
+  // ============================================
   const noteMenuItems =
     useMemo(() => {
 
@@ -339,7 +365,7 @@ export default function Index() {
 
       return [
 
-        // Copy
+        // ========== COPY TRANSCRIPT ==========
         {
           id: "copy",
 
@@ -367,7 +393,7 @@ export default function Index() {
           },
         },
 
-        // Share
+        // ========== SHARE NOTE ==========
         {
           id: "share",
 
@@ -396,7 +422,7 @@ export default function Index() {
           },
         },
 
-        // Edit
+        // ========== EDIT NOTE ==========
         {
           id: "edit",
 
@@ -408,23 +434,27 @@ export default function Index() {
 
             closeMenu();
 
-            // IMPORTANT FIX
-            // note id for fetching
-            // entry id for editing
-
+            // ========== CRITICAL FIX ==========
+            // Route: noteEdit/[id].tsx
+            // - Dynamic segment [id] = noteId
+            // - Custom param: entryId
+            // - Expo Router passes params.id automatically
+            //
+            // CORRECT navigation:
             router.push({
-              pathname:
-                `/noteEdit/${selectedNote.id}`,
-
+              pathname: `/noteEdit/${selectedNote.id}`,
               params: {
-                entryId:
-                  entry?.id,
+                entryId: String(entry?.id),
               },
             });
+
+            // This produces:
+            // - params.id = selectedNote.id (from [id])
+            // - params.entryId = entry.id (custom param)
           },
         },
 
-        // Delete
+        // ========== DELETE NOTE ==========
         {
           id: "delete",
 
@@ -463,7 +493,9 @@ export default function Index() {
       fetchNotes,
     ]);
 
-  // upload
+  // ============================================
+  // RECORDING: Upload done
+  // ============================================
   const handleRecordingDone =
     useCallback(
       async (
@@ -492,10 +524,12 @@ export default function Index() {
           );
         }
       },
-      []
+      [fetchNotes]
     );
 
-  // open note
+  // ============================================
+  // OPEN NOTE: Navigate to detail view
+  // ============================================
   const handleOpenNote =
     useCallback(
       (
@@ -507,10 +541,12 @@ export default function Index() {
         );
 
       },
-      []
+      [navigate]
     );
 
-  // render item
+  // ============================================
+  // RENDER ITEM
+  // ============================================
   const renderItem =
     useCallback(
       ({ item }: any) => (
@@ -529,13 +565,16 @@ export default function Index() {
         />
 
       ),
-      []
+      [handleOpenNote, handlePlayAudio, openMenu]
     );
 
+  // ============================================
+  // RENDER: Main UI
+  // ============================================
   return (
     <Main>
 
-      {/* Header */}
+      {/* ===== HEADER ===== */}
       <View className="px-6 pt-8 pb-6">
 
         <View className="flex-row items-center justify-between">
@@ -611,7 +650,7 @@ export default function Index() {
         </View>
       </View>
 
-      {/* Notes */}
+      {/* ===== NOTES LIST ===== */}
       {loading ? (
 
         <NoteListSkeleton />
@@ -659,7 +698,7 @@ export default function Index() {
 
       )}
 
-      {/* Floating Recorder */}
+      {/* ===== FLOATING RECORDER ===== */}
       <FloatingRecorder
         hidden={
           recordingVisible
@@ -674,7 +713,7 @@ export default function Index() {
         }
       />
 
-      {/* Recording */}
+      {/* ===== RECORDING SHEET ===== */}
       {recordingVisible && (
 
         <RecordingSheet
@@ -696,7 +735,7 @@ export default function Index() {
         />
       )}
 
-      {/* Menu */}
+      {/* ===== POPUP MENU ===== */}
       {menuVisible && (
 
         <PopupMenu

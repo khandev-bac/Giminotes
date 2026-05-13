@@ -1,16 +1,16 @@
 import React, {
   useCallback,
   useEffect,
-  useState,
   useMemo,
-  useRef,
+  useState,
+  memo,
 } from "react";
 
 import {
   View,
   Text,
-  Alert,
   Share,
+  InteractionManager,
 } from "react-native";
 
 import * as Clipboard from "expo-clipboard";
@@ -22,15 +22,104 @@ import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 
 import Main from "@/components/Main";
+
 import NoteCard from "@/components/HomeNotes";
+
 import IconButton from "@/components/IconButton";
+
 import FloatingRecorder from "@/components/FloatingRecorder";
+
 import RecordingSheet from "@/components/RecordingSheet";
+
 import PopupMenu from "@/components/PopupMenu";
 
-import { notesService } from "@/service/notes/notesService";
+import {
+  notesService,
+} from "@/service/notes/notesService";
 
-import { useAuthStore } from "@/store/useAuthStore";
+import {
+  audioService,
+} from "@/service/audio/audioService";
+
+import {
+  useAuthStore,
+} from "@/store/useAuthStore";
+
+import {
+  NoteListSkeleton,
+} from "@/components/Skeleton";
+
+
+// empty
+const EmptyState = memo(() => (
+  <View className="items-center justify-center mt-28">
+
+    <Ionicons
+      name="document-text-outline"
+      size={42}
+      color="#3f3f46"
+    />
+
+    <Text className="text-zinc-500 text-base mt-4">
+      No notes yet
+    </Text>
+  </View>
+));
+
+
+// item
+const NoteItem = memo(
+  ({
+    item,
+    onPress,
+    onAudioPress,
+    onMorePress,
+  }: any) => {
+
+    const entry =
+      item?.entries?.[0];
+
+    return (
+      <NoteCard
+        id={item.id}
+
+        title={
+          entry?.title?.trim() ||
+          "Untitled Note"
+        }
+
+        description={
+          entry?.transcript?.trim() ||
+          "No transcript available"
+        }
+
+        date={
+          item.createdAt ||
+          item.updatedAt
+        }
+
+        onPress={() =>
+          onPress(
+            item.id
+          )
+        }
+
+        onAudioPress={() =>
+          onAudioPress(
+            entry?.audioUrl
+          )
+        }
+
+        onMorePress={() =>
+          onMorePress(
+            item
+          )
+        }
+      />
+    );
+  }
+);
+
 
 export default function Index() {
 
@@ -38,79 +127,69 @@ export default function Index() {
   const { user } =
     useAuthStore();
 
-  // pro
   const isPro =
-    user?.isPro === true;
+    Boolean(
+      user?.isPro
+    );
 
-  // recording limit
+  // plan
   const RECORDING_LIMIT =
     isPro
-      ? 60 * 30
-      : 60;
+      ? 60 * 60
+      : 60 * 30;
 
   const PLAN_LABEL =
     isPro
       ? "Pro • "
       : "Free • ";
 
-  // states
-  const [notes, setNotes] =
-    useState<any[]>([]);
+  // state
+  const [notes,
+    setNotes,
+  ] = useState<any[]>(
+    []
+  );
 
   const [loading,
     setLoading,
-  ] = useState(false);
+  ] = useState(
+    true
+  );
 
   const [
     recordingVisible,
     setRecordingVisible,
-  ] = useState(false);
+  ] = useState(
+    false
+  );
 
-  const [menuVisible,
+  const [
+    menuVisible,
     setMenuVisible,
-  ] = useState(false);
+  ] = useState(
+    false
+  );
 
-  const [activeNoteId,
-    setActiveNoteId,
-  ] = useState<string | null>(
+  const [
+    selectedNote,
+    setSelectedNote,
+  ] = useState<any>(
     null
   );
 
-  // refs
-  const mountedRef =
-    useRef(true);
-
-  // mount
-  useEffect(() => {
-
-    mountedRef.current =
-      true;
-
-    return () => {
-
-      mountedRef.current =
-        false;
-    };
-
-  }, []);
-
-  // fetch notes
+  // fetch
   const fetchNotes =
     useCallback(
       async () => {
 
         try {
 
-          setLoading(true);
+          setLoading(
+            true
+          );
 
           const data =
-            await notesService.getNotes();
-
-          if (
-            !mountedRef.current
-          ) {
-            return;
-          }
+            await notesService.getNotesWithEntries();
 
           setNotes(
             Array.isArray(data)
@@ -118,7 +197,9 @@ export default function Index() {
               : []
           );
 
-        } catch (error) {
+        } catch (
+        error
+        ) {
 
           console.log(
             "Fetch Notes Error:",
@@ -127,50 +208,86 @@ export default function Index() {
 
         } finally {
 
-          if (
-            mountedRef.current
-          ) {
-
-            setLoading(false);
-          }
+          setLoading(
+            false
+          );
         }
       },
       []
     );
 
-  // initial load
+  // initial
   useEffect(() => {
     fetchNotes();
   }, []);
 
-  // recording
-  const handleRecordPress =
-    useCallback(() => {
-
-      setRecordingVisible(
-        true
-      );
-
-    }, []);
-
-  const handleCloseRecording =
-    useCallback(() => {
-
-      setRecordingVisible(
-        false
-      );
-
-    }, []);
-
-  // menu
-  const openNoteMenu =
+  // navigate
+  const navigate =
     useCallback(
       (
-        noteId: string
+        route: string
       ) => {
 
-        setActiveNoteId(
-          noteId
+        InteractionManager.runAfterInteractions(
+          () => {
+
+            router.push(
+              route as any
+            );
+          }
+        );
+
+      },
+      []
+    );
+
+  // play audio
+  const handlePlayAudio =
+    useCallback(
+      async (
+        audioUrl?: string
+      ) => {
+
+        if (
+          !audioUrl
+        ) {
+          return;
+        }
+
+        InteractionManager.runAfterInteractions(
+          async () => {
+
+            try {
+
+              await audioService.playAudio(
+                audioUrl
+              );
+
+            } catch (
+            error
+            ) {
+
+              console.log(
+                "Play Audio Error:",
+                error
+              );
+            }
+          }
+        );
+
+      },
+      []
+    );
+
+  // open menu
+  const openMenu =
+    useCallback(
+      (
+        note: any
+      ) => {
+
+        setSelectedNote(
+          note
         );
 
         setMenuVisible(
@@ -181,44 +298,31 @@ export default function Index() {
       []
     );
 
-  const closeNoteMenu =
-    useCallback(() => {
+  // close menu
+  const closeMenu =
+    useCallback(
+      () => {
 
-      setMenuVisible(
-        false
-      );
+        setMenuVisible(
+          false
+        );
 
-      setTimeout(
-        () => {
+        setTimeout(
+          () => {
 
-          setActiveNoteId(
-            null
-          );
+            setSelectedNote(
+              null
+            );
 
-        },
-        150
-      );
+          },
+          120
+        );
 
-    }, []);
-
-  // selected note
-  const selectedNote =
-    useMemo(
-      () =>
-        notes.find(
-          (
-            note
-          ) =>
-            note.id ===
-            activeNoteId
-        ),
-      [
-        notes,
-        activeNoteId,
-      ]
+      },
+      []
     );
 
-  // popup items
+  // menu items
   const noteMenuItems =
     useMemo(() => {
 
@@ -228,12 +332,17 @@ export default function Index() {
         return [];
       }
 
-      const content =
-        selectedNote.description ||
-        selectedNote.transcript ||
+      const entry =
+        selectedNote
+          ?.entries?.[0];
+
+      const transcript =
+        entry
+          ?.transcript ||
         "";
 
       return [
+
         {
           id: "copy",
 
@@ -247,15 +356,10 @@ export default function Index() {
             async () => {
 
               await Clipboard.setStringAsync(
-                content
+                transcript
               );
 
-              Alert.alert(
-                "Copied",
-                "Transcript copied"
-              );
-
-              closeNoteMenu();
+              closeMenu();
             },
         },
 
@@ -272,10 +376,11 @@ export default function Index() {
             async () => {
 
               await Share.share({
-                message: `${selectedNote.title}\n\n${content}`,
+                message:
+                  `${entry?.title || "Untitled Note"}\n\n${transcript}`,
               });
 
-              closeNoteMenu();
+              closeMenu();
             },
         },
 
@@ -291,10 +396,10 @@ export default function Index() {
           onPress:
             () => {
 
-              closeNoteMenu();
+              closeMenu();
 
-              router.push(
-                `/noteEdit/${selectedNote.id}`
+              navigate(
+                `/noteEdit/${entry?.id || selectedNote.id}`
               );
             },
         },
@@ -311,74 +416,48 @@ export default function Index() {
           danger: true,
 
           onPress:
-            () => {
+            async () => {
 
-              closeNoteMenu();
+              try {
 
-              Alert.alert(
-                "Delete Note",
-                "Are you sure you want to delete this note?",
-                [
-                  {
-                    text:
-                      "Cancel",
+                closeMenu();
 
-                    style:
-                      "cancel",
-                  },
+                await notesService.deleteNote(
+                  selectedNote.id
+                );
 
-                  {
-                    text:
-                      "Delete",
+                fetchNotes();
 
-                    style:
-                      "destructive",
+              } catch (
+              error
+              ) {
 
-                    onPress:
-                      async () => {
-
-                        try {
-
-                          await notesService.deleteNote(
-                            selectedNote.id
-                          );
-
-                          fetchNotes();
-
-                        } catch {
-
-                          Alert.alert(
-                            "Error",
-                            "Failed to delete note"
-                          );
-                        }
-                      },
-                  },
-                ]
-              );
+                console.log(
+                  "Delete Error:",
+                  error
+                );
+              }
             },
         },
       ];
 
     }, [
       selectedNote,
-      fetchNotes,
-      closeNoteMenu,
+      closeMenu,
     ]);
 
-  // recording complete
+  // upload
   const handleRecordingDone =
     useCallback(
       async (
-        uri: string,
-        duration: number
+        uri: string
       ) => {
 
-        setRecordingVisible(
-          false
-        );
-
         try {
+
+          setRecordingVisible(
+            false
+          );
 
           await notesService.uploadAudio(
             uri
@@ -386,61 +465,28 @@ export default function Index() {
 
           fetchNotes();
 
-        } catch (error) {
+        } catch (
+        error
+        ) {
 
           console.log(
             "Upload Error:",
             error
           );
-
-          Alert.alert(
-            "Error",
-            "Failed to upload recording"
-          );
         }
       },
-      [fetchNotes]
+      []
     );
-
-  // search
-  const handleSearch =
-    useCallback(() => {
-
-      router.push(
-        "/search"
-      );
-
-    }, []);
-
-  // settings
-  const handleSettings =
-    useCallback(() => {
-
-      router.push(
-        "/settings"
-      );
-
-    }, []);
-
-  // dictionary
-  const handleDictionary =
-    useCallback(() => {
-
-      router.push(
-        "/dictionary"
-      );
-
-    }, []);
 
   // open note
   const handleOpenNote =
     useCallback(
       (
-        id: string
+        noteId: string
       ) => {
 
-        router.push(
-          `/note/${id}`
+        navigate(
+          `/note/${noteId}`
         );
 
       },
@@ -450,45 +496,23 @@ export default function Index() {
   // render item
   const renderItem =
     useCallback(
-      ({
-        item,
-      }: any) => (
-        <NoteCard
-          id={item.id}
-          title={
-            item.title
+      ({ item }: any) => (
+
+        <NoteItem
+          item={item}
+          onPress={
+            handleOpenNote
           }
-          description={
-            item.description ||
-            item.transcript
+          onAudioPress={
+            handlePlayAudio
           }
-          date={
-            item.date ||
-            item.createdAt
-          }
-          duration={
-            item.duration ||
-            "00:24"
-          }
-          extraCount={
-            item.extraCount
-          }
-          onPress={() =>
-            handleOpenNote(
-              item.id
-            )
-          }
-          onMorePress={() =>
-            openNoteMenu(
-              item.id
-            )
+          onMorePress={
+            openMenu
           }
         />
+
       ),
-      [
-        openNoteMenu,
-        handleOpenNote,
-      ]
+      []
     );
 
   return (
@@ -507,7 +531,6 @@ export default function Index() {
           {/* Actions */}
           <View className="flex-row items-center">
 
-            {/* Dictionary */}
             <IconButton
               size="md"
               rounded="full"
@@ -519,13 +542,15 @@ export default function Index() {
                   color="white"
                 />
               }
-              onPress={
-                handleDictionary
+              onPress={() =>
+                navigate(
+                  "/dictionary"
+                )
               }
             />
 
-            {/* Search */}
             <View className="ml-3">
+
               <IconButton
                 size="md"
                 rounded="full"
@@ -537,14 +562,16 @@ export default function Index() {
                     color="white"
                   />
                 }
-                onPress={
-                  handleSearch
+                onPress={() =>
+                  navigate(
+                    "/search"
+                  )
                 }
               />
             </View>
 
-            {/* Settings */}
             <View className="ml-3">
+
               <IconButton
                 size="md"
                 rounded="full"
@@ -556,8 +583,10 @@ export default function Index() {
                     color="white"
                   />
                 }
-                onPress={
-                  handleSettings
+                onPress={() =>
+                  navigate(
+                    "/settings"
+                  )
                 }
               />
             </View>
@@ -566,56 +595,54 @@ export default function Index() {
       </View>
 
       {/* Notes */}
-      <FlashList
-        data={notes}
-        renderItem={
-          renderItem
-        }
-        keyExtractor={(
-          item: any
-        ) =>
-          item.id?.toString()
-        }
-        estimatedItemSize={
-          140
-        }
-        drawDistance={
-          400
-        }
-        removeClippedSubviews
-        pointerEvents="auto"
-        scrollEventThrottle={
-          16
-        }
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={
-          false
-        }
-        contentContainerStyle={{
-          paddingBottom: 140,
-        }}
-        ItemSeparatorComponent={() => (
-          <View className="h-[1px] bg-zinc-900 ml-4" />
-        )}
-        ListEmptyComponent={
-          !loading ? (
-            <View className="items-center justify-center mt-28">
+      {loading ? (
 
-              <Ionicons
-                name="document-text-outline"
-                size={42}
-                color="#3f3f46"
-              />
+        <NoteListSkeleton />
 
-              <Text className="text-zinc-500 text-base mt-4">
-                No notes yet
-              </Text>
-            </View>
-          ) : null
-        }
-      />
+      ) : (
 
-      {/* Recorder */}
+        <FlashList
+          data={notes}
+          renderItem={
+            renderItem
+          }
+          keyExtractor={(
+            item
+          ) =>
+            item.id
+          }
+          estimatedItemSize={
+            145
+          }
+          drawDistance={
+            300
+          }
+          removeClippedSubviews
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={
+            false
+          }
+          overrideItemLayout={(
+            layout
+          ) => {
+
+            layout.size =
+              145;
+          }}
+          contentContainerStyle={{
+            paddingBottom: 160,
+          }}
+          ItemSeparatorComponent={() => (
+            <View className="h-[1px] bg-zinc-900 ml-4" />
+          )}
+          ListEmptyComponent={
+            <EmptyState />
+          }
+        />
+
+      )}
+
+      {/* Floating Recorder */}
       <FloatingRecorder
         hidden={
           recordingVisible
@@ -623,18 +650,22 @@ export default function Index() {
         showAskButton={
           false
         }
-        onPressRecord={
-          handleRecordPress
+        onPressRecord={() =>
+          setRecordingVisible(
+            true
+          )
         }
       />
 
-      {/* Recording Sheet */}
-      {/* Recording Sheet */}
+      {/* Recording */}
       {recordingVisible && (
+
         <RecordingSheet
           visible
-          onClose={
-            handleCloseRecording
+          onClose={() =>
+            setRecordingVisible(
+              false
+            )
           }
           onDone={
             handleRecordingDone
@@ -648,12 +679,13 @@ export default function Index() {
         />
       )}
 
-      {/* Popup Menu */}
+      {/* Menu */}
       {menuVisible && (
+
         <PopupMenu
           visible
           onClose={
-            closeNoteMenu
+            closeMenu
           }
           items={
             noteMenuItems

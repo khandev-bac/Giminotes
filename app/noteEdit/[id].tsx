@@ -32,23 +32,23 @@ const NoteEditScreen = () => {
     const [content, setContent] =
         useState("");
 
-     const onSuccess = useCallback((data: any) => {
-         setTitle(data.title || "");
-         setContent(data.transcript || "");
-     }, []);
-     
-     const { loading, execute: fetchNote } = useApi(notesService.getNoteDetails, {
-         onSuccess,
-     });
+    const onSuccess = useCallback((data: any) => {
+        setTitle(data.title || "");
+        setContent(data.transcript || "");
+    }, []);
+    
+    const { loading, execute: fetchNote } = useApi(notesService.getNoteDetails, {
+        onSuccess,
+    });
 
-     const onSuccessUpdate = useCallback(() => {
-         router.back();
-     }, []);
-     
-     const { loading: saving, execute: updateNote } = useApi(notesService.updateNote, {
-         successMessage: "Note updated successfully",
-         onSuccess: onSuccessUpdate,
-     });
+    const onSuccessUpdate = useCallback(() => {
+        router.back();
+    }, []);
+    
+    const { loading: saving, execute: saveNote } = useApi(notesService.editEntry, {
+        successMessage: "Note updated successfully",
+        onSuccess: onSuccessUpdate,
+    });
 
     // Fetch Note
     useEffect(() => {
@@ -60,7 +60,7 @@ const NoteEditScreen = () => {
     // Save Note
     const handleSave = async () => {
         if (id && typeof id === 'string') {
-            await updateNote(id, {
+            await saveNote(id, {
                 title,
                 transcript: content,
             });

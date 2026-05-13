@@ -4,15 +4,23 @@ import React, {
     useRef,
     useState,
     useCallback,
+    memo,
 } from "react";
 
 import {
     View,
     Text,
-    TouchableOpacity,
-    Animated,
-    Alert,
+    Pressable,
+    InteractionManager,
 } from "react-native";
+
+import Animated, {
+    useSharedValue,
+    useAnimatedStyle,
+    withRepeat,
+    withSequence,
+    withTiming,
+} from "react-native-reanimated";
 
 import BottomSheet, {
     BottomSheetBackdrop,
@@ -50,26 +58,28 @@ const RecordingSheet: React.FC<
     visible,
     onClose,
     onDone,
-    limit = 60,
+    limit = 60 * 30,
     ProOrFreeLabel,
 }) => {
-
-        const bottomSheetRef =
-            useRef<BottomSheet>(null);
-
-        const intervalRef =
-            useRef<ReturnType<typeof setInterval> | null>(
-                null
-            );
-
-        const pulseAnim = useRef(
-            new Animated.Value(1)
-        ).current;
 
         const recorder =
             useAudioRecorder(
                 RecordingPresets.HIGH_QUALITY
             );
+
+        const bottomSheetRef =
+            useRef<BottomSheet>(null);
+
+        const intervalRef =
+            useRef<NodeJS.Timeout | null>(
+                null
+            );
+
+        const mountedRef =
+            useRef(true);
+
+        const lockRef =
+            useRef(false);
 
         const snapPoints =
             useMemo(
@@ -85,72 +95,60 @@ const RecordingSheet: React.FC<
             setIsRecording,
         ] = useState(false);
 
-        const [isPreparing,
-            setIsPreparing,
+        const [loading,
+            setLoading,
         ] = useState(false);
-
-        const [isStopping,
-            setIsStopping,
-        ] = useState(false);
-
-        // refs
-        const actionLockRef =
-            useRef(false);
-
-        const mountedRef =
-            useRef(true);
-
-        // format
-        const formatTime = (
-            time: number
-        ) => {
-            const mins = Math.floor(
-                time / 60
-            )
-                .toString()
-                .padStart(2, "0");
-
-            const secs = (
-                time % 60
-            )
-                .toString()
-                .padStart(2, "0");
-
-            return `${mins}:${secs}`;
-        };
 
         // pulse
-        const startPulse = () => {
+        const scale =
+            useSharedValue(1);
 
-            Animated.loop(
-                Animated.sequence([
-                    Animated.timing(
-                        pulseAnim,
+        useEffect(() => {
+
+            if (
+                isRecording
+            ) {
+
+                scale.value =
+                    withRepeat(
+                        withSequence(
+                            withTiming(
+                                1.12,
+                                {
+                                    duration: 700,
+                                }
+                            ),
+
+                            withTiming(
+                                1,
+                                {
+                                    duration: 700,
+                                }
+                            )
+                        ),
+                        -1,
+                        true
+                    );
+
+            } else {
+
+                scale.value =
+                    withTiming(1);
+            }
+
+        }, [isRecording]);
+
+        const pulseStyle =
+            useAnimatedStyle(
+                () => ({
+                    transform: [
                         {
-                            toValue: 1.12,
-                            duration: 700,
-                            useNativeDriver: true,
-                        }
-                    ),
-
-                    Animated.timing(
-                        pulseAnim,
-                        {
-                            toValue: 1,
-                            duration: 700,
-                            useNativeDriver: true,
-                        }
-                    ),
-                ])
-            ).start();
-        };
-
-        const stopPulse = () => {
-
-            pulseAnim.stopAnimation();
-
-            pulseAnim.setValue(1);
-        };
+                            scale:
+                                scale.value,
+                        },
+                    ],
+                })
+            );
 
         // timer
         const stopTimer =
@@ -204,133 +202,69 @@ const RecordingSheet: React.FC<
 
             }, [limit]);
 
-        // start
-        const handleStart =
-            async () => {
+        // format
+        const formatTime =
+            (
+                time: number
+            ) => {
 
-                if (
-                    actionLockRef.current
-                ) {
-                    return;
-                }
-
-                try {
-
-                    actionLockRef.current =
-                        true;
-
-                    setIsPreparing(
-                        true
-                    );
-
-                    const permission =
-                        await AudioModule.requestRecordingPermissionsAsync();
-
-                    if (
-                        !permission.granted
-                    ) {
-
-                        Alert.alert(
-                            "Permission Required",
-                            "Microphone access is required."
+                const mins =
+                    Math.floor(
+                        time / 60
+                    )
+                        .toString()
+                        .padStart(
+                            2,
+                            "0"
                         );
 
-                        onClose();
-
-                        return;
-                    }
-
-                    setSeconds(0);
-
-                    await recorder.prepareToRecordAsync();
-
-                    await recorder.record();
-
-                    if (
-                        !mountedRef.current
-                    ) {
-                        return;
-                    }
-
-                    setIsRecording(
-                        true
-                    );
-
-                    startTimer();
-
-                    startPulse();
-
-                } catch (error) {
-
-                    console.log(
-                        "Start Recording Error:",
-                        error
-                    );
-
-                } finally {
-
-                    if (
-                        mountedRef.current
-                    ) {
-
-                        setIsPreparing(
-                            false
+                const secs =
+                    (
+                        time % 60
+                    )
+                        .toString()
+                        .padStart(
+                            2,
+                            "0"
                         );
-                    }
 
-                    setTimeout(
-                        () => {
-
-                            actionLockRef.current =
-                                false;
-
-                        },
-                        300
-                    );
-                }
+                return `${mins}:${secs}`;
             };
 
-        // pause / resume
-        const handlePauseResume =
-            async () => {
+        // start
+        const handleStart =
+            useCallback(
+                async () => {
 
-                if (
-                    actionLockRef.current ||
-                    isPreparing ||
-                    isStopping
-                ) {
-                    return;
-                }
-
-                try {
-
-                    actionLockRef.current =
-                        true;
-
-                    // pause
                     if (
-                        isRecording
+                        lockRef.current
                     ) {
+                        return;
+                    }
 
-                        await recorder.pause();
+                    try {
+
+                        lockRef.current =
+                            true;
+
+                        setLoading(
+                            true
+                        );
+
+                        const permission =
+                            await AudioModule.requestRecordingPermissionsAsync();
 
                         if (
-                            !mountedRef.current
+                            !permission.granted
                         ) {
+                            onClose();
                             return;
                         }
 
-                        setIsRecording(
-                            false
-                        );
+                        setSeconds(0);
 
-                        stopTimer();
+                        await recorder.prepareToRecordAsync();
 
-                        stopPulse();
-
-                    } else {
-
-                        // resume
                         await recorder.record();
 
                         if (
@@ -345,171 +279,193 @@ const RecordingSheet: React.FC<
 
                         startTimer();
 
-                        startPulse();
+                    } catch (
+                    error
+                    ) {
+
+                        console.log(
+                            "Recording Start Error:",
+                            error
+                        );
+
+                    } finally {
+
+                        if (
+                            mountedRef.current
+                        ) {
+
+                            setLoading(
+                                false
+                            );
+                        }
+
+                        setTimeout(
+                            () => {
+
+                                lockRef.current =
+                                    false;
+
+                            },
+                            200
+                        );
                     }
+                },
+                []
+            );
 
-                } catch (error) {
+        // pause / resume
+        const handlePauseResume =
+            useCallback(
+                async () => {
 
-                    console.log(
-                        "Pause Resume Error:",
-                        error
-                    );
-
-                } finally {
-
-                    setTimeout(
-                        () => {
-
-                            actionLockRef.current =
-                                false;
-
-                        },
-                        250
-                    );
-                }
-            };
-
-        // stop
-        const handleStop =
-            async () => {
-
-                if (
-                    actionLockRef.current
-                ) {
-                    return;
-                }
-
-                try {
-
-                    actionLockRef.current =
-                        true;
-
-                    setIsStopping(
-                        true
-                    );
-
-                    stopTimer();
-
-                    stopPulse();
-
-                    setIsRecording(
-                        false
-                    );
+                    if (
+                        lockRef.current ||
+                        loading
+                    ) {
+                        return;
+                    }
 
                     try {
 
-                        await recorder.stop();
+                        lockRef.current =
+                            true;
 
-                    } catch {
-                        // ignore
-                    }
+                        if (
+                            isRecording
+                        ) {
 
-                } catch (error) {
+                            await recorder.pause();
 
-                    console.log(
-                        "Stop Recording Error:",
-                        error
-                    );
+                            stopTimer();
 
-                } finally {
+                            setIsRecording(
+                                false
+                            );
 
-                    if (
-                        mountedRef.current
+                        } else {
+
+                            await recorder.record();
+
+                            startTimer();
+
+                            setIsRecording(
+                                true
+                            );
+                        }
+
+                    } catch (
+                    error
                     ) {
 
-                        setIsStopping(
-                            false
+                        console.log(
+                            "Pause Resume Error:",
+                            error
+                        );
+
+                    } finally {
+
+                        setTimeout(
+                            () => {
+
+                                lockRef.current =
+                                    false;
+
+                            },
+                            180
                         );
                     }
-
-                    setTimeout(
-                        () => {
-
-                            actionLockRef.current =
-                                false;
-
-                        },
-                        250
-                    );
-                }
-            };
+                },
+                [
+                    isRecording,
+                    loading,
+                ]
+            );
 
         // save
         const handleSave =
-            async () => {
+            useCallback(
+                async () => {
 
-                if (
-                    actionLockRef.current ||
-                    isStopping
-                ) {
-                    return;
-                }
-
-                try {
-
-                    actionLockRef.current =
-                        true;
-
-                    setIsStopping(
-                        true
-                    );
-
-                    stopTimer();
-
-                    stopPulse();
-
-                    setIsRecording(
-                        false
-                    );
+                    if (
+                        lockRef.current
+                    ) {
+                        return;
+                    }
 
                     try {
 
-                        await recorder.stop();
+                        lockRef.current =
+                            true;
 
-                    } catch {
-                        // ignore
-                    }
-
-                    const uri =
-                        recorder.uri;
-
-                    if (uri) {
-
-                        await onDone?.(
-                            uri,
-                            seconds
+                        setLoading(
+                            true
                         );
-                    }
 
-                } catch (error) {
+                        stopTimer();
 
-                    console.log(
-                        "Save Recording Error:",
-                        error
-                    );
-
-                } finally {
-
-                    if (
-                        mountedRef.current
-                    ) {
-
-                        setIsStopping(
+                        setIsRecording(
                             false
                         );
+
+                        try {
+
+                            await recorder.stop();
+
+                        } catch {
+                            //
+                        }
+
+                        const uri =
+                            recorder.uri;
+
+                        if (
+                            uri
+                        ) {
+
+                            InteractionManager.runAfterInteractions(
+                                async () => {
+
+                                    await onDone?.(
+                                        uri,
+                                        seconds
+                                    );
+                                }
+                            );
+                        }
+
+                    } catch (
+                    error
+                    ) {
+
+                        console.log(
+                            "Save Error:",
+                            error
+                        );
+
+                    } finally {
+
+                        if (
+                            mountedRef.current
+                        ) {
+
+                            setLoading(
+                                false
+                            );
+                        }
+
+                        setTimeout(
+                            () => {
+
+                                lockRef.current =
+                                    false;
+
+                            },
+                            200
+                        );
                     }
-
-                    setTimeout(
-                        () => {
-
-                            actionLockRef.current =
-                                false;
-
-                        },
-                        300
-                    );
-                }
-            };
+                },
+                [seconds]
+            );
 
         // mount
         useEffect(() => {
@@ -517,10 +473,7 @@ const RecordingSheet: React.FC<
             mountedRef.current =
                 true;
 
-            if (visible) {
-
-                handleStart();
-            }
+            handleStart();
 
             return () => {
 
@@ -529,14 +482,12 @@ const RecordingSheet: React.FC<
 
                 stopTimer();
 
-                stopPulse();
-
                 try {
 
                     recorder.stop();
 
                 } catch {
-                    // ignore
+                    //
                 }
             };
 
@@ -553,6 +504,7 @@ const RecordingSheet: React.FC<
                         appearsOnIndex={0}
                         disappearsOnIndex={-1}
                         opacity={0.45}
+                        pressBehavior="close"
                     />
                 ),
                 []
@@ -590,38 +542,18 @@ const RecordingSheet: React.FC<
                     width: 44,
                     height: 4,
                 }}
-                activeOffsetY={
-                    [
-                        -10,
-                        10,
-                    ]
-                }
-                failOffsetX={
-                    [
-                        -100,
-                        100,
-                    ]
-                }
-                enableHandlePanningGesture={
-                    true
-                }
             >
                 <BottomSheetView className="flex-1 bg-black px-6 pt-4 pb-10">
 
                     {/* Status */}
                     <View className="items-center mb-8">
+
                         <View className="flex-row items-center">
 
                             <Animated.View
-                                style={{
-                                    transform:
-                                        [
-                                            {
-                                                scale:
-                                                    pulseAnim,
-                                            },
-                                        ],
-                                }}
+                                style={
+                                    pulseStyle
+                                }
                                 className={`w-3 h-3 rounded-full mr-2 ${isRecording
                                     ? "bg-red-500"
                                     : "bg-zinc-500"
@@ -638,6 +570,7 @@ const RecordingSheet: React.FC<
 
                     {/* Time */}
                     <View className="items-center">
+
                         <Text className="text-white text-7xl font-bold tracking-tighter">
                             {formatTime(
                                 seconds
@@ -657,7 +590,8 @@ const RecordingSheet: React.FC<
 
                     {/* Progress */}
                     <View className="mt-8 h-2 bg-zinc-900 rounded-full overflow-hidden">
-                        <Animated.View
+
+                        <View
                             style={{
                                 width: `${progress}%`,
                             }}
@@ -668,14 +602,10 @@ const RecordingSheet: React.FC<
                     {/* Controls */}
                     <View className="flex-row items-center justify-center gap-4 mt-10 mb-8">
 
-                        {/* Pause / Play */}
-                        <TouchableOpacity
-                            activeOpacity={
-                                0.85
-                            }
+                        {/* Pause */}
+                        <Pressable
                             disabled={
-                                isPreparing ||
-                                isStopping
+                                loading
                             }
                             onPress={
                                 handlePauseResume
@@ -691,15 +621,12 @@ const RecordingSheet: React.FC<
                                 size={28}
                                 color="black"
                             />
-                        </TouchableOpacity>
+                        </Pressable>
 
                         {/* Close */}
-                        <TouchableOpacity
-                            activeOpacity={
-                                0.85
-                            }
+                        <Pressable
                             disabled={
-                                isStopping
+                                loading
                             }
                             onPress={
                                 onClose
@@ -711,26 +638,32 @@ const RecordingSheet: React.FC<
                                 size={22}
                                 color="white"
                             />
-                        </TouchableOpacity>
+                        </Pressable>
                     </View>
 
                     {/* Save */}
                     <Button
-                        title="Save Recording"
+                        title={
+                            loading
+                                ? "Saving..."
+                                : "Save Recording"
+                        }
                         size="lg"
                         color="bg-white"
                         textColor="text-black"
                         disabled={
-                            isPreparing ||
-                            isStopping
+                            loading
                         }
                         onPress={
                             handleSave
                         }
                     />
+
                 </BottomSheetView>
             </BottomSheet>
         );
     };
 
-export default RecordingSheet;
+export default memo(
+    RecordingSheet
+);

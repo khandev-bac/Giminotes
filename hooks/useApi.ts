@@ -39,7 +39,12 @@ export function useApi<T = any, Args extends any[] = any[]>(
         onSuccessMemo?.(result);
         return result;
       } catch (err: any) {
-        const errorMessage = err.response?.data?.message || err.message || 'An unexpected error occurred';
+        let errorMessage = err.response?.data?.message || err.message || 'An unexpected error occurred';
+        
+        if (err.response?.status === 429) {
+          errorMessage = 'Rate limit exceeded. Please wait before trying again.';
+        }
+        
         setError(err);
         
         if (showErrorToastMemo !== false) {

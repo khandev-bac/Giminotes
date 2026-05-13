@@ -5,7 +5,6 @@ export const notesService = {
     try {
       const formData = new FormData();
       
-      // @ts-expect-error - React Native FormData file typing workaround
       formData.append('audio', {
         uri: audioUri,
         type: 'audio/m4a',
@@ -34,6 +33,29 @@ export const notesService = {
       return extractPayload(response);
     } catch (error) {
       console.error('Get Notes Error:', error);
+      throw error;
+    }
+  },
+
+  async getNotesWithEntries() {
+    try {
+      const notes = await this.getNotes();
+      if (!Array.isArray(notes)) return [];
+      
+      const notesWithEntries = await Promise.all(
+        notes.map(async (note: any) => {
+          try {
+            const fullNote = await this.getNoteDetails(note.id);
+            return fullNote;
+          } catch {
+            return { ...note, entries: [] };
+          }
+        })
+      );
+      
+      return notesWithEntries;
+    } catch (error) {
+      console.error('Get Notes With Entries Error:', error);
       throw error;
     }
   },

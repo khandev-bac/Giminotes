@@ -1,14 +1,18 @@
-import React, { memo, useCallback } from "react";
+import React, {
+    memo,
+    useMemo,
+    useCallback,
+} from "react";
 
 import {
     View,
     Text,
-    TouchableOpacity,
+    Pressable,
 } from "react-native";
 
-import IconButton from "./IconButton";
-
 import { Ionicons } from "@expo/vector-icons";
+
+import IconButton from "./IconButton";
 
 interface NoteCardProps {
     id: string;
@@ -35,24 +39,50 @@ interface NoteCardProps {
 const NoteCardComponent: React.FC<
     NoteCardProps
 > = ({
-    id,
     date,
     title,
     description,
-    duration = "00:10",
     extraCount,
     onPress,
     onAudioPress,
-    onRefresh,
     onMorePress,
 }) => {
+
+        // date
+        const formattedDate =
+            useMemo(() => {
+
+                if (!date) {
+                    return "Recently";
+                }
+
+                const parsed =
+                    new Date(date);
+
+                const isCurrentYear =
+                    parsed.getFullYear() ===
+                    new Date().getFullYear();
+
+                return parsed.toLocaleDateString(
+                    "en-US",
+                    {
+                        month: "short",
+                        day: "numeric",
+                        year:
+                            isCurrentYear
+                                ? undefined
+                                : "numeric",
+                        hour: "numeric",
+                        minute: "2-digit",
+                    }
+                );
+
+            }, [date]);
 
         // play
         const handlePlayPress =
             useCallback(
-                (e: any) => {
-
-                    e.stopPropagation();
+                () => {
 
                     onAudioPress?.();
 
@@ -63,9 +93,7 @@ const NoteCardComponent: React.FC<
         // more
         const handleMorePress =
             useCallback(
-                (e: any) => {
-
-                    e.stopPropagation();
+                () => {
 
                     onMorePress?.();
 
@@ -73,38 +101,13 @@ const NoteCardComponent: React.FC<
                 [onMorePress]
             );
 
-        // formatted date
-        const formattedDate =
-            date
-                ? new Date(
-                    date
-                ).toLocaleDateString(
-                    "en-US",
-                    {
-                        month: "short",
-
-                        day: "numeric",
-
-                        year:
-                            new Date(
-                                date
-                            ).getFullYear() !==
-                                new Date().getFullYear()
-                                ? "numeric"
-                                : undefined,
-
-                        hour: "numeric",
-
-                        minute: "2-digit",
-                    }
-                )
-                : "Recently";
-
         return (
-            <TouchableOpacity
-                activeOpacity={0.7}
+            <Pressable
                 onPress={onPress}
-                className="px-4 py-5"
+                android_ripple={{
+                    color: "#18181b",
+                }}
+                className="px-4 py-5 bg-black"
             >
 
                 {/* Date */}
@@ -117,15 +120,17 @@ const NoteCardComponent: React.FC<
                     numberOfLines={2}
                     className="text-white text-[22px] font-bold mt-2 tracking-tight"
                 >
-                    {title}
+                    {title?.trim() ||
+                        "Untitled Note"}
                 </Text>
 
                 {/* Description */}
                 <Text
-                    numberOfLines={3}
-                    className="text-zinc-400 text-[15px] leading-7 mt-2"
+                    numberOfLines={2}
+                    className="text-zinc-400 text-[15px] leading-6 mt-2"
                 >
-                    {description}
+                    {description?.trim() ||
+                        "No transcript available"}
                 </Text>
 
                 {/* Bottom */}
@@ -135,28 +140,20 @@ const NoteCardComponent: React.FC<
                     <View className="flex-row items-center">
 
                         {/* Play */}
-                        <TouchableOpacity
-                            activeOpacity={0.85}
+                        <Pressable
                             onPress={handlePlayPress}
-                            className="flex-row items-center bg-white rounded-full pr-4"
+                            android_ripple={{
+                                color: "#d4d4d8",
+                                radius: 24,
+                            }}
+                            className="w-11 h-11 rounded-full bg-white items-center justify-center overflow-hidden"
                         >
-
-                            <IconButton
-                                size="sm"
-                                color="bg-white"
-                                icon={
-                                    <Ionicons
-                                        name="play"
-                                        size={13}
-                                        color="black"
-                                    />
-                                }
+                            <Ionicons
+                                name="play"
+                                size={16}
+                                color="black"
                             />
-
-                            <Text className="text-black text-sm font-semibold -ml-1">
-                                {duration}
-                            </Text>
-                        </TouchableOpacity>
+                        </Pressable>
 
                         {/* Extra */}
                         {!!extraCount && (
@@ -187,10 +184,12 @@ const NoteCardComponent: React.FC<
                                 color="white"
                             />
                         }
-                        onPressIn={handleMorePress}
+                        onPress={
+                            handleMorePress
+                        }
                     />
                 </View>
-            </TouchableOpacity>
+            </Pressable>
         );
     };
 

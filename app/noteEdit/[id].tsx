@@ -29,9 +29,6 @@ const NoteEditScreen = () => {
     // ============================================
     // PARAMS: Handle Expo Router [id].tsx routing
     // ============================================
-    // Route file: noteEdit/[id].tsx
-    // Expo Router provides: params.id (the dynamic segment)
-    // Custom param passed: params.entryId
     const params =
         useLocalSearchParams();
 
@@ -91,7 +88,6 @@ const NoteEditScreen = () => {
 
                 try {
 
-                    // Guard: Ensure params are valid
                     if (!isValidParams) {
 
                         setError(
@@ -103,13 +99,11 @@ const NoteEditScreen = () => {
                         return;
                     }
 
-                    // Fetch full note with all entries
                     const note =
                         await notesService.getNoteDetails(
                             noteId
                         );
 
-                    // Guard: Note not found
                     if (!note) {
 
                         setError(
@@ -121,7 +115,6 @@ const NoteEditScreen = () => {
                         return;
                     }
 
-                    // Guard: No entries
                     if (
                         !Array.isArray(
                             note.entries
@@ -138,7 +131,6 @@ const NoteEditScreen = () => {
                         return;
                     }
 
-                    // Find entry by ID (safe string comparison)
                     const entry =
                         note.entries.find(
                             (item: any) =>
@@ -150,7 +142,6 @@ const NoteEditScreen = () => {
                                 )
                         );
 
-                    // Guard: Entry not found
                     if (!entry) {
 
                         setError(
@@ -162,14 +153,13 @@ const NoteEditScreen = () => {
                         return;
                     }
 
-                    // Safely extract title and transcript
+                    // Extract and set state
                     const fetchedTitle =
                         entry.title?.trim() || "";
 
                     const fetchedTranscript =
                         entry.transcript?.trim() || "";
 
-                    // Set form state
                     setTitle(
                         fetchedTitle
                     );
@@ -185,6 +175,11 @@ const NoteEditScreen = () => {
                     setLoading(
                         false
                     );
+
+                    console.log('[FetchNote] Data loaded:', {
+                        fetchedTitle,
+                        fetchedTranscript,
+                    });
 
                 } catch (err: any) {
 
@@ -229,10 +224,7 @@ const NoteEditScreen = () => {
                     // Guard: Params valid
                     if (!isValidParams) {
 
-                        console.log(
-                            "Invalid params for save"
-                        );
-
+                        setError("Invalid parameters");
                         return;
                     }
 
@@ -242,69 +234,71 @@ const NoteEditScreen = () => {
                         typeof entryId !== "string"
                     ) {
 
-                        console.log(
-                            "Invalid entry id"
-                        );
-
+                        setError("Invalid entry ID");
                         return;
                     }
 
-                    // Trim whitespace
-                    const cleanTitle =
-                        title.trim();
+                    // Get trimmed values
+                    const trimmedTitle =
+                        String(title ?? "").trim();
 
-                    const cleanTranscript =
-                        content.trim();
+                    const trimmedTranscript =
+                        String(content ?? "").trim();
 
-                    // Validation: At least something provided
+                    // ✅ CRITICAL FIX: At least one field must have content
                     if (
-                        cleanTitle.length === 0 &&
-                        cleanTranscript.length === 0
+                        trimmedTitle.length === 0 &&
+                        trimmedTranscript.length === 0
                     ) {
 
                         setError(
-                            "Note cannot be empty. Please add a title or content."
+                            "Please enter a title or content before saving."
                         );
 
                         return;
                     }
 
-                    setSaving(
-                        true
-                    );
+                    setSaving(true);
+                    setError(null);
 
-                    setError(
-                        null
-                    );
+                    // ✅ Build payload with ONLY fields that have content
+                    // This ensures we never send empty strings
+                    const payload: {
+                        title?: string;
+                        transcript?: string;
+                    } = {};
 
-                    // Build payload matching backend schema
-                    const payload = {
-                        title:
-                            cleanTitle ||
-                            "Untitled Note",
+                    if (trimmedTitle.length > 0) {
+                        payload.title = trimmedTitle;
+                    }
 
-                        transcript:
-                            cleanTranscript ||
-                            "Empty transcript",
-                    };
+                    if (trimmedTranscript.length > 0) {
+                        payload.transcript = trimmedTranscript;
+                    }
 
                     console.log(
-                        "PATCH ENTRY:",
+                        '[SaveEntry] entryId:',
                         entryId
                     );
 
                     console.log(
-                        "PATCH DATA:",
-                        payload
+                        '[SaveEntry] payload:',
+                        JSON.stringify(payload)
                     );
 
                     // Call API
-                    await notesService.editEntry(
-                        entryId,
-                        payload
+                    const result =
+                        await notesService.editEntry(
+                            entryId,
+                            payload
+                        );
+
+                    console.log(
+                        '[SaveEntry] Success:',
+                        result
                     );
 
-                    // Success: navigate back
+                    // Navigate back on success
                     router.back();
 
                 } catch (
@@ -312,21 +306,25 @@ const NoteEditScreen = () => {
                 ) {
 
                     console.error(
-                        "Save Error:",
+                        "Save Error Full:",
                         err
                     );
 
-                    setError(
-                        err?.response?.data?.message ||
-                        err?.message ||
-                        "Failed to save. Please try again."
-                    );
+                    // Extract meaningful error message
+                    let errorMsg = "Failed to save. Please try again.";
+
+                    if (err?.response?.data?.message) {
+                        errorMsg = err.response.data.message;
+                    } else if (err?.message) {
+                        errorMsg = err.message;
+                    }
+
+                    // Show error to user
+                    setError(errorMsg);
 
                 } finally {
 
-                    setSaving(
-                        false
-                    );
+                    setSaving(false);
                 }
             },
             [
@@ -349,6 +347,10 @@ const NoteEditScreen = () => {
                     size="large"
                     color="white"
                 />
+
+                <Text className="text-zinc-400 mt-4">
+                    Loading note...
+                </Text>
             </View>
         );
     }
@@ -356,12 +358,12 @@ const NoteEditScreen = () => {
     // ============================================
     // RENDER: Error state
     // ============================================
-    if (error) {
+    if (error && loading === false) {
 
         return (
             <View className="flex-1 bg-black px-6 items-center justify-center">
 
-                <Text className="text-red-500 text-base text-center mb-6">
+                <Text className="text-red-500 text-base text-center mb-6 leading-6">
                     {error}
                 </Text>
 
@@ -370,7 +372,7 @@ const NoteEditScreen = () => {
                         router.back()
                     }
                     activeOpacity={0.8}
-                    className="px-6 py-3 bg-white rounded-lg"
+                    className="px-8 py-3 bg-white rounded-xl"
                 >
 
                     <Text className="text-black font-semibold text-base">
@@ -406,9 +408,10 @@ const NoteEditScreen = () => {
                         onPress={() =>
                             router.back()
                         }
+                        disabled={saving}
                     >
 
-                        <Text className="text-zinc-400 text-[18px] font-medium">
+                        <Text className={`text-[18px] font-medium ${saving ? 'text-zinc-600' : 'text-zinc-400'}`}>
                             Cancel
                         </Text>
                     </TouchableOpacity>
@@ -416,17 +419,13 @@ const NoteEditScreen = () => {
                     {/* Save Button */}
                     <TouchableOpacity
                         activeOpacity={0.8}
-                        disabled={
-                            saving ||
-                            !isValidParams
-                        }
+                        disabled={saving}
                         onPress={
                             handleSave
                         }
                     >
 
-                        <Text className={`text-[18px] font-semibold ${saving ||
-                            !isValidParams
+                        <Text className={`text-[18px] font-semibold ${saving
                             ? "text-zinc-600"
                             : "text-blue-500"
                             }`}>

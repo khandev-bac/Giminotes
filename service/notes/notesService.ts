@@ -4,13 +4,13 @@ export const notesService = {
   async uploadAudio(audioUri: string, noteId?: string) {
     try {
       const formData = new FormData();
-      
+
       formData.append('audio', {
         uri: audioUri,
         type: 'audio/m4a',
         name: 'recording.m4a',
       } as any);
-      
+
       if (noteId) {
         formData.append('noteId', noteId);
       }
@@ -41,7 +41,7 @@ export const notesService = {
     try {
       const notes = await this.getNotes();
       if (!Array.isArray(notes)) return [];
-      
+
       const notesWithEntries = await Promise.all(
         notes.map(async (note: any) => {
           try {
@@ -52,7 +52,7 @@ export const notesService = {
           }
         })
       );
-      
+
       return notesWithEntries;
     } catch (error) {
       console.error('Get Notes With Entries Error:', error);
@@ -110,12 +110,60 @@ export const notesService = {
     }
   },
 
-  async editEntry(entryId: string, data: { title?: string; transcript?: string }) {
+  async editEntry(
+    entryId: string,
+    data: { title?: string; transcript?: string }
+  ) {
     try {
-      const response = await apiClient.patch(`/notes/entry/${entryId}`, data);
-      return extractPayload(response);
-    } catch (error) {
-      console.error('Edit Entry Error:', error);
+      // ✅ CRITICAL DEBUG: Inspect the exact payload before sending
+      console.log('[EditEntry] Raw input:', data);
+      console.log('[EditEntry] Input type:', typeof data);
+      console.log('[EditEntry] Input keys:', Object.keys(data));
+
+      // ✅ Ensure we have a clean payload object
+      const cleanPayload: { title?: string; transcript?: string } = {};
+
+      // Only add fields that exist and have content
+      if (data.title !== undefined && data.title !== null) {
+        const titleStr = String(data.title).trim();
+        if (titleStr.length > 0) {
+          cleanPayload.title = titleStr;
+          console.log('[EditEntry] Added title:', titleStr.substring(0, 50) + '...');
+        }
+      }
+
+      if (data.transcript !== undefined && data.transcript !== null) {
+        const transcriptStr = String(data.transcript).trim();
+        if (transcriptStr.length > 0) {
+          cleanPayload.transcript = transcriptStr;
+          console.log('[EditEntry] Added transcript:', transcriptStr.substring(0, 50) + '...');
+        }
+      }
+
+      console.log('[EditEntry] Final payload keys:', Object.keys(cleanPayload));
+      console.log('[EditEntry] Final payload:', JSON.stringify(cleanPayload));
+      console.log('[EditEntry] entryId:', entryId);
+
+      // Guard: Ensure at least one field
+      if (Object.keys(cleanPayload).length === 0) {
+        throw new Error('No valid fields in payload. Both title and transcript are empty.');
+      }
+
+      // Make the API call with ONLY the clean payload
+      const response = await apiClient.patch(
+        `/notes/entry/${entryId}`,
+        cleanPayload  // ✅ Use clean payload, not original data
+      );
+
+      const result = extractPayload(response);
+
+      console.log('[EditEntry] Success! Response:', result);
+
+      return result;
+    } catch (error: any) {
+      console.error('[EditEntry] Full error object:', error);
+      console.error('[EditEntry] Response data:', error?.response?.data);
+      console.error('[EditEntry] Error message:', error?.message);
       throw error;
     }
   },

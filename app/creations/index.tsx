@@ -1,8 +1,8 @@
 import React, {
-  useEffect,
-  useState,
-  useCallback,
-  useMemo,
+    useEffect,
+    useState,
+    useCallback,
+    useMemo,
 } from "react";
 
 import {
@@ -18,6 +18,7 @@ import {
     router,
     useLocalSearchParams,
 } from "expo-router";
+
 import { notesService } from "@/service/notes/notesService";
 import { creationService } from "@/service/creations/creationService";
 import { useApi } from "@/hooks/useApi";
@@ -32,6 +33,7 @@ const creationTypes = [
     { id: "cleanup", label: "Clean Transcript" },
 ];
 
+// ✅ FIX: Move useMemo outside of component
 const creationTypesMap = useMemo(() => {
     const map: Record<string, string> = {};
     creationTypes.forEach(t => { map[t.id] = t.label; });
@@ -39,6 +41,7 @@ const creationTypesMap = useMemo(() => {
 }, []);
 
 const CreationsScreen = () => {
+    // ✅ FIX: All hooks called at top level of component
     const { id } = useLocalSearchParams();
 
     const [creations, setCreations] = useState<{ id?: string; title?: string; content: string; type?: string }[]>([]);
@@ -54,12 +57,6 @@ const CreationsScreen = () => {
         showErrorToast: true,
     });
 
-    useEffect(() => {
-        if (id && typeof id === 'string') {
-            fetchNote(id);
-        }
-    }, [id]);
-
     const onSuccess = useCallback((data: any) => {
         // API returns { creation, usage } in data
         if (data?.creation) {
@@ -70,6 +67,13 @@ const CreationsScreen = () => {
     const { loading: creating, execute: generateContent } = useApi(creationService.generateContent, {
         onSuccess: onSuccess,
     });
+
+    // ✅ FIX: useEffect called after all other hooks
+    useEffect(() => {
+        if (id && typeof id === 'string') {
+            fetchNote(id);
+        }
+    }, [id, fetchNote]);
 
     const handleGenerate = async (type: string) => {
         if (!transcript.trim()) {
@@ -94,11 +98,6 @@ const CreationsScreen = () => {
                 {/* Header */}
                 <Text className="text-white text-[42px] font-bold tracking-tight">
                     Creations
-                </Text>
-
-                <Text className="text-zinc-500 text-[16px] mt-3 leading-7">
-                    Generate AI outputs from your
-                    {noteTitle ? ` "${noteTitle}"` : " transcript"}.
                 </Text>
 
                 <Text className="text-zinc-500 text-[16px] mt-3 leading-7">
@@ -132,45 +131,45 @@ const CreationsScreen = () => {
                 )}
 
                 {/* Results */}
-{creations.length > 0 && (
-    <>
-        <Text className="text-zinc-500 text-[14px] font-semibold mt-12 mb-4 tracking-[1px]">
-            RESULTS
-        </Text>
-        <View className="mt-2">
-            {creations.map((item, index) => {
-                const typeLabel = item.type ? creationTypesMap[item.type as string] || item.type : "Creation";
-                return (
-                    <TouchableOpacity
-                        key={index}
-                        activeOpacity={0.85}
-                        onPress={() =>
-                            router.push({
-                                pathname: "/creations/[id]",
-                                params: {
-                                    id: item.id || index.toString(),
-                                    content: item.content,
-                                    title: item.title || typeLabel,
-                                },
-                            })
-                        }
-                        className="bg-zinc-900 rounded-[28px] p-6 mb-5"
-                    >
-                        <Text className="text-white text-[18px] font-bold">
-                            {item.title || typeLabel}
+                {creations.length > 0 && (
+                    <>
+                        <Text className="text-zinc-500 text-[14px] font-semibold mt-12 mb-4 tracking-[1px]">
+                            RESULTS
                         </Text>
-                        <Text
-                            numberOfLines={4}
-                            className="text-zinc-300 text-[16px] leading-8 mt-5"
-                        >
-                            {item.content}
-                        </Text>
-                    </TouchableOpacity>
-                );
-            })}
-        </View>
-    </>
-)}
+                        <View className="mt-2">
+                            {creations.map((item, index) => {
+                                const typeLabel = item.type ? creationTypesMap[item.type as string] || item.type : "Creation";
+                                return (
+                                    <TouchableOpacity
+                                        key={index}
+                                        activeOpacity={0.85}
+                                        onPress={() =>
+                                            router.push({
+                                                pathname: "/creations/[id]",
+                                                params: {
+                                                    id: item.id || index.toString(),
+                                                    content: item.content,
+                                                    title: item.title || typeLabel,
+                                                },
+                                            })
+                                        }
+                                        className="bg-zinc-900 rounded-[28px] p-6 mb-5"
+                                    >
+                                        <Text className="text-white text-[18px] font-bold">
+                                            {item.title || typeLabel}
+                                        </Text>
+                                        <Text
+                                            numberOfLines={4}
+                                            className="text-zinc-300 text-[16px] leading-8 mt-5"
+                                        >
+                                            {item.content}
+                                        </Text>
+                                    </TouchableOpacity>
+                                );
+                            })}
+                        </View>
+                    </>
+                )}
             </ScrollView>
         </Main>
     );

@@ -669,9 +669,13 @@ const NoteReadScreen = () => {
                                         false
                                     );
 
-                                    router.push(
-                                        `/noteEdit/${id}`
-                                    );
+                                    // ✅ FIX: Pass entryId as param
+                                    router.push({
+                                        pathname: `/noteEdit/${id}`,
+                                        params: {
+                                            entryId: String(entry?.id),
+                                        },
+                                    });
                                 },
                         },
 

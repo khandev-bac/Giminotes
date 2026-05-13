@@ -323,127 +323,144 @@ export default function Index() {
     );
 
   // menu items
+  // menu items
   const noteMenuItems =
     useMemo(() => {
 
-      if (
-        !selectedNote
-      ) {
+      if (!selectedNote) {
         return [];
       }
 
       const entry =
-        selectedNote
-          ?.entries?.[0];
+        selectedNote?.entries?.[0];
 
       const transcript =
-        entry
-          ?.transcript ||
-        "";
+        entry?.transcript || "";
 
       return [
 
+        // Copy
         {
           id: "copy",
 
-          label:
-            "Copy transcript",
+          label: "Copy transcript",
 
-          icon:
-            "copy-outline" as const,
+          icon: "copy-outline" as const,
 
-          onPress:
-            async () => {
+          onPress: async () => {
+
+            try {
 
               await Clipboard.setStringAsync(
                 transcript
               );
 
-              closeMenu();
-            },
+            } catch (error) {
+
+              console.log(
+                "Copy Error:",
+                error
+              );
+            }
+
+            closeMenu();
+          },
         },
 
+        // Share
         {
           id: "share",
 
-          label:
-            "Share Note",
+          label: "Share Note",
 
-          icon:
-            "share-social-outline" as const,
+          icon: "share-social-outline" as const,
 
-          onPress:
-            async () => {
+          onPress: async () => {
+
+            try {
 
               await Share.share({
                 message:
                   `${entry?.title || "Untitled Note"}\n\n${transcript}`,
               });
 
-              closeMenu();
-            },
+            } catch (error) {
+
+              console.log(
+                "Share Error:",
+                error
+              );
+            }
+
+            closeMenu();
+          },
         },
 
+        // Edit
         {
           id: "edit",
 
-          label:
-            "Edit Note",
+          label: "Edit Note",
 
-          icon:
-            "create-outline" as const,
+          icon: "create-outline" as const,
 
-          onPress:
-            () => {
+          onPress: () => {
 
-              closeMenu();
+            closeMenu();
 
-              navigate(
-                `/noteEdit/${entry?.id || selectedNote.id}`
-              );
-            },
+            // IMPORTANT FIX
+            // note id for fetching
+            // entry id for editing
+
+            router.push({
+              pathname:
+                `/noteEdit/${selectedNote.id}`,
+
+              params: {
+                entryId:
+                  entry?.id,
+              },
+            });
+          },
         },
 
+        // Delete
         {
           id: "delete",
 
-          label:
-            "Delete Note",
+          label: "Delete Note",
 
-          icon:
-            "trash-outline" as const,
+          icon: "trash-outline" as const,
 
           danger: true,
 
-          onPress:
-            async () => {
+          onPress: async () => {
 
-              try {
+            try {
 
-                closeMenu();
+              closeMenu();
 
-                await notesService.deleteNote(
-                  selectedNote.id
-                );
+              await notesService.deleteNote(
+                selectedNote.id
+              );
 
-                fetchNotes();
+              fetchNotes();
 
-              } catch (
-              error
-              ) {
+            } catch (error) {
 
-                console.log(
-                  "Delete Error:",
-                  error
-                );
-              }
-            },
+              console.log(
+                "Delete Error:",
+                error
+              );
+            }
+          },
         },
       ];
 
     }, [
       selectedNote,
       closeMenu,
+      fetchNotes,
     ]);
 
   // upload

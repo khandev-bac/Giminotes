@@ -12,7 +12,7 @@ const DEFAULT_BASE_URL = Platform.select({
 const BASE_URL = process.env.EXPO_PUBLIC_API_URL || DEFAULT_BASE_URL;
 
 const apiClient = axios.create({
-  baseURL: DEFAULT_BASE_URL,
+  baseURL: BASE_URL,
   timeout: 10000, // 10 seconds timeout
   headers: {
     'Content-Type': 'application/json',

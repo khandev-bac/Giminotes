@@ -49,6 +49,7 @@ const SentenceItem = memo(
         onLongPress,
     }: {
         sentence: string;
+
         onLongPress: (
             text: string
         ) => void;
@@ -71,7 +72,6 @@ const SentenceItem = memo(
     }
 );
 
-
 const NoteReadScreen = () => {
 
     const { id } =
@@ -85,6 +85,13 @@ const NoteReadScreen = () => {
 
     const [loading,
         setLoading,
+    ] = useState(
+        false
+    );
+
+    // instant play ui
+    const [isPlaying,
+        setIsPlaying,
     ] = useState(
         false
     );
@@ -239,8 +246,6 @@ const NoteReadScreen = () => {
                     false
                 );
 
-                // your api here
-
             },
             [selectedText]
         );
@@ -256,7 +261,7 @@ const NoteReadScreen = () => {
 
                 router.push({
                     pathname:
-                        "/ask-ai/index" as any,
+                        "/creations/askanything",
 
                     params: {
                         id:
@@ -298,6 +303,7 @@ const NoteReadScreen = () => {
         );
 
     // play audio
+    // play / pause audio
     const handlePlayAudio =
         useCallback(
             async () => {
@@ -308,31 +314,51 @@ const NoteReadScreen = () => {
                     return;
                 }
 
-                InteractionManager.runAfterInteractions(
-                    async () => {
+                try {
 
-                        try {
+                    // STOP
+                    if (
+                        isPlaying
+                    ) {
 
-                            await audioService.playAudio(
-                                entry.audioUrl
-                            );
+                        await audioService.stopAudio();
 
-                        } catch (
-                        error
-                        ) {
+                        setIsPlaying(
+                            false
+                        );
 
-                            console.log(
-                                "Audio Error:",
-                                error
-                            );
-                        }
+                        return;
                     }
-                );
+
+                    // PLAY
+                    setIsPlaying(
+                        true
+                    );
+
+                    await audioService.playAudio(
+                        entry.audioUrl
+                    );
+
+                } catch (
+                error
+                ) {
+
+                    console.log(
+                        "Audio Error:",
+                        error
+                    );
+
+                    setIsPlaying(
+                        false
+                    );
+                }
 
             },
-            [entry]
+            [
+                entry,
+                isPlaying,
+            ]
         );
-
     // share
     const handleShare =
         useCallback(
@@ -360,6 +386,20 @@ const NoteReadScreen = () => {
                 entry,
                 displayTranscript,
             ]
+        );
+
+    // view creations
+    const handleViewCreations =
+        useCallback(
+            () => {
+                router.push({
+                    pathname: "/creations",
+                    params: {
+                        id: id as string,
+                    },
+                });
+            },
+            [id]
         );
 
     // delete
@@ -450,7 +490,11 @@ const NoteReadScreen = () => {
                             color="bg-zinc-900"
                             icon={
                                 <Ionicons
-                                    name="play"
+                                    name={
+                                        isPlaying
+                                            ? "pause"
+                                            : "play"
+                                    }
                                     size={18}
                                     color="white"
                                 />
@@ -478,11 +522,28 @@ const NoteReadScreen = () => {
                             onPress={
                                 handleShare
                             }
-                        />
-                    </View>
+                         />
+                     </View>
 
-                    {/* More */}
-                    <View className="ml-2">
+                     {/* Creations */}
+                     <View className="ml-2">
+                         <IconButton
+                             size="md"
+                             rounded="full"
+                             color="bg-zinc-900"
+                             icon={
+                                 <Ionicons
+                                     name="sparkles"
+                                     size={18}
+                                     color="white"
+                                 />
+                             }
+                             onPress={handleViewCreations}
+                         />
+                     </View>
+
+                     {/* More */}
+                     <View className="ml-2">
 
                         <IconButton
                             size="md"
@@ -528,10 +589,13 @@ const NoteReadScreen = () => {
                             {
                                 month:
                                     "short",
+
                                 day:
                                     "numeric",
+
                                 hour:
                                     "numeric",
+
                                 minute:
                                     "2-digit",
                             }
@@ -654,6 +718,19 @@ const NoteReadScreen = () => {
 
                         {
                             id:
+                                "creations",
+
+                            label:
+                                "View Creations",
+
+                            icon:
+                                "sparkles-outline",
+
+                            onPress:
+                                handleViewCreations,
+                        },
+                        {
+                            id:
                                 "edit",
 
                             label:
@@ -669,7 +746,6 @@ const NoteReadScreen = () => {
                                         false
                                     );
 
-                                    // ✅ FIX: Pass entryId as param
                                     router.push({
                                         pathname: `/noteEdit/${id}`,
                                         params: {

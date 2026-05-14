@@ -1,45 +1,155 @@
-import { createAudioPlayer } from "expo-audio";
+// service/audio/audioService.ts
 
-class AudioService {
-  private static currentPlayer: ReturnType<typeof createAudioPlayer> | null = null;
+import {
+  createAudioPlayer,
+} from "expo-audio";
 
-  static async playAudio(uri: string): Promise<void> {
+let player:
+  ReturnType<
+    typeof createAudioPlayer
+  > | null = null;
+
+let playing =
+  false;
+
+// play
+const playAudio =
+  async (
+    uri: string
+  ) => {
+
     try {
-      // Stop current player if exists
-      if (this.currentPlayer) {
-        this.currentPlayer.pause();
-        this.currentPlayer.remove();
-      }
 
-      // Create new player and play
-      const player = await createAudioPlayer(uri);
+      // stop old
+      await stopAudio();
+
+      // create
+      player =
+        await createAudioPlayer(
+          uri
+        );
+
+      // play
       player.play();
-      this.currentPlayer = player;
-    } catch (error) {
-      console.error("Audio play error:", error);
+
+      playing =
+        true;
+
+    } catch (
+    error
+    ) {
+
+      console.log(
+        "Play Audio Error:",
+        error
+      );
+
+      playing =
+        false;
+
       throw error;
     }
-  }
+  };
 
-  static async pauseAudio(): Promise<void> {
-    if (this.currentPlayer) {
-      this.currentPlayer.pause();
+// pause
+const pauseAudio =
+  async () => {
+
+    try {
+
+      if (!player) {
+        return;
+      }
+
+      player.pause();
+
+      playing =
+        false;
+
+    } catch (
+    error
+    ) {
+
+      console.log(
+        "Pause Audio Error:",
+        error
+      );
     }
-  }
+  };
 
-  static async resumeAudio(): Promise<void> {
-    if (this.currentPlayer) {
-      this.currentPlayer.play();
+// resume
+const resumeAudio =
+  async () => {
+
+    try {
+
+      if (!player) {
+        return;
+      }
+
+      player.play();
+
+      playing =
+        true;
+
+    } catch (
+    error
+    ) {
+
+      console.log(
+        "Resume Audio Error:",
+        error
+      );
     }
-  }
+  };
 
-  static async stopAudio(): Promise<void> {
-    if (this.currentPlayer) {
-      this.currentPlayer.pause();
-      this.currentPlayer.remove();
-      this.currentPlayer = null;
+// stop
+const stopAudio =
+  async () => {
+
+    try {
+
+      if (!player) {
+        return;
+      }
+
+      // stop safely
+      player.pause();
+
+      // reset
+      player.seekTo(0);
+
+      // cleanup
+      player.remove();
+
+      player =
+        null;
+
+      playing =
+        false;
+
+    } catch (
+    error
+    ) {
+
+      console.log(
+        "Stop Audio Error:",
+        error
+      );
     }
-  }
-}
+  };
 
-export const audioService = AudioService;
+// state
+const isPlaying =
+  () => {
+
+    return playing;
+  };
+
+export const audioService = {
+  playAudio,
+  pauseAudio,
+  resumeAudio,
+  stopAudio,
+  isPlaying,
+};

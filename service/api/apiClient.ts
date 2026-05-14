@@ -6,13 +6,13 @@ import { Platform } from 'react-native';
 const DEFAULT_BASE_URL = Platform.select({
   ios: 'http://localhost:3000/api/v1',
   android: 'http://10.0.2.2:3000/api/v1',
-  default: 'http://172.18.78.246:3000/api/v1',
+  default: 'http://10.221.127.246:3000/api/v1',
 });
 
 const BASE_URL = process.env.EXPO_PUBLIC_API_URL || DEFAULT_BASE_URL;
 
 const apiClient = axios.create({
-  baseURL: BASE_URL,
+  baseURL: 'http://10.221.127.246:3000/api/v1',
   timeout: 10000, // 10 seconds timeout
   headers: {
     'Content-Type': 'application/json',

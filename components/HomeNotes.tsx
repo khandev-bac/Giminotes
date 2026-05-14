@@ -2,6 +2,7 @@ import React, {
     memo,
     useMemo,
     useCallback,
+    useState,
 } from "react";
 
 import {
@@ -48,7 +49,12 @@ const NoteCardComponent: React.FC<
     onMorePress,
 }) => {
 
-        // date
+        // instant ui play state
+        const [isPlaying,
+            setIsPlaying,
+        ] = useState(false);
+
+        // formatted date
         const formattedDate =
             useMemo(() => {
 
@@ -67,39 +73,77 @@ const NoteCardComponent: React.FC<
                     "en-US",
                     {
                         month: "short",
+
                         day: "numeric",
+
                         year:
                             isCurrentYear
                                 ? undefined
                                 : "numeric",
+
                         hour: "numeric",
+
                         minute: "2-digit",
                     }
                 );
 
             }, [date]);
 
-        // play
         const handlePlayPress =
             useCallback(
-                () => {
+                async () => {
 
-                    onAudioPress?.();
+                    try {
+
+                        // STOP
+                        if (
+                            isPlaying
+                        ) {
+
+                            await audioService.stopAudio();
+
+                            setIsPlaying(
+                                false
+                            );
+
+                            return;
+                        }
+
+                        // PLAY
+                        setIsPlaying(
+                            true
+                        );
+
+                        await onAudioPress?.();
+
+                    } catch (
+                    error
+                    ) {
+
+                        console.log(
+                            "Play Error:",
+                            error
+                        );
+
+                        setIsPlaying(
+                            false
+                        );
+                    }
 
                 },
-                [onAudioPress]
+                [
+                    isPlaying,
+                    onAudioPress,
+                ]
             );
 
         // more
         const handleMorePress =
-            useCallback(
-                () => {
+            useCallback(() => {
 
-                    onMorePress?.();
+                onMorePress?.();
 
-                },
-                [onMorePress]
-            );
+            }, [onMorePress]);
 
         return (
             <Pressable
@@ -148,8 +192,13 @@ const NoteCardComponent: React.FC<
                             }}
                             className="w-11 h-11 rounded-full bg-white items-center justify-center overflow-hidden"
                         >
+
                             <Ionicons
-                                name="play"
+                                name={
+                                    isPlaying
+                                        ? "pause"
+                                        : "play"
+                                }
                                 size={16}
                                 color="black"
                             />
@@ -157,6 +206,7 @@ const NoteCardComponent: React.FC<
 
                         {/* Extra */}
                         {!!extraCount && (
+
                             <View className="flex-row items-center ml-3">
 
                                 <Ionicons

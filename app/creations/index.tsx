@@ -1,7 +1,7 @@
 import React, {
-    useEffect,
     useState,
     useCallback,
+    useEffect,
     useMemo,
 } from "react";
 
@@ -9,170 +9,620 @@ import {
     View,
     Text,
     TouchableOpacity,
+    TextInput,
     ScrollView,
     ActivityIndicator,
     Alert,
 } from "react-native";
 
 import {
+    Ionicons,
+} from "@expo/vector-icons";
+
+import {
     router,
     useLocalSearchParams,
 } from "expo-router";
 
-import { notesService } from "@/service/notes/notesService";
-import { creationService } from "@/service/creations/creationService";
-import { useApi } from "@/hooks/useApi";
+import {
+    notesService,
+} from "@/service/notes/notesService";
+
+import {
+    creationService,
+} from "@/service/creations/creationService";
+
+import {
+    useApi,
+} from "@/hooks/useApi";
+
 import Main from "@/components/Main";
 
-const creationTypes = [
-    { id: "meeting_report", label: "Meeting Report" },
-    { id: "summary", label: "Summary" },
-    { id: "email", label: "Email Draft" },
-    { id: "todo_list", label: "To-Do List" },
-    { id: "main_points", label: "Main Points" },
-    { id: "cleanup", label: "Clean Transcript" },
+const tabs = [
+    "Creations",
+    "Create",
 ];
 
-// ✅ FIX: Move useMemo outside of component
-const creationTypesMap = useMemo(() => {
-    const map: Record<string, string> = {};
-    creationTypes.forEach(t => { map[t.id] = t.label; });
-    return map;
-}, []);
+const creationTypes = [
+    {
+        id: "meeting_report",
+        label: "Meeting Report",
+    },
 
-const CreationsScreen = () => {
-    // ✅ FIX: All hooks called at top level of component
-    const { id } = useLocalSearchParams();
+    {
+        id: "summary",
+        label: "Summary",
+    },
 
-    const [creations, setCreations] = useState<{ id?: string; title?: string; content: string; type?: string }[]>([]);
-    const [transcript, setTranscript] = useState<string>("");
-    const [noteTitle, setNoteTitle] = useState<string>("");
+    {
+        id: "email",
+        label: "Email Draft",
+    },
 
-    // Fetch note transcript
-    const { loading: noteLoading, execute: fetchNote } = useApi(notesService.getNote, {
-        onSuccess: (data) => {
-            setTranscript(data.entries?.[0]?.transcript || data.transcript || "");
-            setNoteTitle(data.title || data.entries?.[0]?.title || "Untitled");
-        },
-        showErrorToast: true,
-    });
+    {
+        id: "todo_list",
+        label: "To-Do List",
+    },
 
-    const onSuccess = useCallback((data: any) => {
-        // API returns { creation, usage } in data
-        if (data?.creation) {
-            setCreations((prev) => [...prev, data.creation]);
-        }
-    }, []);
+    {
+        id: "main_points",
+        label: "Main Points",
+    },
 
-    const { loading: creating, execute: generateContent } = useApi(creationService.generateContent, {
-        onSuccess: onSuccess,
-    });
+    {
+        id: "cleanup",
+        label: "Clean Transcript",
+    },
+];
 
-    // ✅ FIX: useEffect called after all other hooks
-    useEffect(() => {
-        if (id && typeof id === 'string') {
-            fetchNote(id);
-        }
-    }, [id, fetchNote]);
+// backend enum mapping
+const typeMapping:
+    Record<
+        string,
+        string
+    > = {
 
-    const handleGenerate = async (type: string) => {
-        if (!transcript.trim()) {
-            Alert.alert("Error", "Transcript not available yet");
-            return;
-        }
-        if (id && typeof id === 'string') {
-            await generateContent(id, transcript, type.toUpperCase());
-        }
-    };
+    meeting_report:
+        "MEETING_REPORT",
 
-    return (
-        <Main>
-            <ScrollView
-                showsVerticalScrollIndicator={false}
-                contentContainerStyle={{
-                    paddingHorizontal: 20,
-                    paddingTop: 70,
-                    paddingBottom: 140,
-                }}
-            >
-                {/* Header */}
-                <Text className="text-white text-[42px] font-bold tracking-tight">
-                    Creations
-                </Text>
+    summary:
+        "SUMMARY",
 
-                <Text className="text-zinc-500 text-[16px] mt-3 leading-7">
-                    Generate AI outputs from your
-                    {noteTitle ? ` "${noteTitle}"` : " transcript"}.
-                </Text>
+    email:
+        "EMAIL",
 
-                {/* Generate Buttons */}
-                <View className="mt-10">
-                    {creationTypes.map((type) => (
-                        <TouchableOpacity
-                            key={type.id}
-                            activeOpacity={0.85}
-                            disabled={creating || !transcript}
-                            onPress={() => handleGenerate(type.id)}
-                            className={`${creating && !creations.some(c => c.type === type.id) ? 'opacity-60' : ''} bg-zinc-900 rounded-[24px] px-5 py-5 mb-4`}
-                        >
-                            <Text className="text-white text-[17px] font-semibold capitalize">
-                                Generate {type.label}
-                            </Text>
-                        </TouchableOpacity>
-                    ))}
-                </View>
+    todo_list:
+        "TODO",
 
-                {/* Loading indicator for generation */}
-                {creating && (
-                    <View className="items-center mt-6">
-                        <ActivityIndicator size="small" color="white" />
-                        <Text className="text-zinc-400 mt-2 font-medium">AI is generating...</Text>
-                    </View>
-                )}
+    main_points:
+        "MAIN_POINTS",
 
-                {/* Results */}
-                {creations.length > 0 && (
-                    <>
-                        <Text className="text-zinc-500 text-[14px] font-semibold mt-12 mb-4 tracking-[1px]">
-                            RESULTS
-                        </Text>
-                        <View className="mt-2">
-                            {creations.map((item, index) => {
-                                const typeLabel = item.type ? creationTypesMap[item.type as string] || item.type : "Creation";
-                                return (
-                                    <TouchableOpacity
-                                        key={index}
-                                        activeOpacity={0.85}
-                                        onPress={() =>
-                                            router.push({
-                                                pathname: "/creations/[id]",
-                                                params: {
-                                                    id: item.id || index.toString(),
-                                                    content: item.content,
-                                                    title: item.title || typeLabel,
-                                                },
-                                            })
-                                        }
-                                        className="bg-zinc-900 rounded-[28px] p-6 mb-5"
-                                    >
-                                        <Text className="text-white text-[18px] font-bold">
-                                            {item.title || typeLabel}
-                                        </Text>
-                                        <Text
-                                            numberOfLines={4}
-                                            className="text-zinc-300 text-[16px] leading-8 mt-5"
-                                        >
-                                            {item.content}
-                                        </Text>
-                                    </TouchableOpacity>
-                                );
-                            })}
-                        </View>
-                    </>
-                )}
-            </ScrollView>
-        </Main>
-    );
+    cleanup:
+        "CLEANUP",
 };
 
-export default CreationsScreen;
+const CreationsScreen =
+    () => {
+
+        const { id } =
+            useLocalSearchParams<{
+                id: string;
+            }>();
+
+        const [
+            activeTab,
+            setActiveTab,
+        ] = useState(
+            "Creations"
+        );
+
+        const [
+            transcript,
+            setTranscript,
+        ] = useState("");
+
+        const [
+            creations,
+            setCreations,
+        ] = useState<
+            any[]
+        >([]);
+
+        // map
+        const creationTypesMap =
+            useMemo(() => {
+
+                const map:
+                    Record<
+                        string,
+                        string
+                    > = {};
+
+                creationTypes.forEach(
+                    (
+                        item
+                    ) => {
+
+                        map[
+                            item.id
+                        ] =
+                            item.label;
+                    }
+                );
+
+                return map;
+
+            }, []);
+
+        // fetch note
+        const {
+            execute:
+            fetchNote,
+        } = useApi(
+            notesService.getNoteDetails,
+            {
+
+                showErrorToast:
+                    false,
+            }
+        );
+
+        const [
+            loadingCreations,
+            setLoadingCreations,
+        ] = useState(
+            false
+        );
+
+        // fetch creations
+        const {
+            execute:
+            fetchCreations,
+            error: creationsError,
+        } = useApi(
+            creationService.getCreationsByNoteId,
+            {
+
+                showErrorToast:
+                    false,
+
+                onSuccess:
+                    (
+                        data: any
+                    ) => {
+
+                        console.log(
+                            "Creations fetched:",
+                            JSON.stringify(data, null, 2)
+                        );
+                        setCreations(
+                            Array.isArray(data) ? data : []
+                        );
+                        setLoadingCreations(
+                            false
+                        );
+                    },
+                onError:
+                    (err) => {
+
+                        console.error(
+                            "Fetch creations error:",
+                            err
+                        );
+                        setLoadingCreations(
+                            false
+                        );
+                    },
+            }
+        );
+
+        // load
+        useEffect(() => {
+
+            if (
+                id &&
+                typeof id ===
+                "string"
+            ) {
+
+                fetchNote(
+                    id
+                ).then(
+                    (
+                        data: any
+                    ) => {
+
+                        const txt =
+                            data
+                                ?.entries?.[0]
+                                ?.transcript ||
+
+                            data
+                                ?.transcript ||
+
+                            "";
+
+                        setTranscript(
+                            txt
+                        );
+                    }
+                );
+
+                setLoadingCreations(
+                    true
+                );
+                fetchCreations(
+                    id
+                );
+            }
+
+        }, [id]);
+
+        // create success
+        const onSuccessCreate =
+            useCallback(
+                (
+                    data: any
+                ) => {
+
+                    if (
+                        data
+                            ?.creation
+                    ) {
+
+                        setCreations(
+                            (
+                                prev
+                            ) => [
+                                    data.creation,
+                                    ...prev,
+                                ]
+                        );
+
+                        setActiveTab(
+                            "Creations"
+                        );
+                    }
+
+                },
+                []
+            );
+
+        // create
+        const {
+            loading:
+            creating,
+
+            execute:
+            generateContent,
+        } = useApi(
+            creationService.generateContent,
+            {
+
+                onSuccess:
+                    onSuccessCreate,
+            }
+        );
+
+        // generate
+        const handleGenerate =
+            async (
+                typeId: string
+            ) => {
+
+                if (
+                    !transcript.trim()
+                ) {
+
+                    Alert.alert(
+                        "Error",
+                        "Transcript not available yet"
+                    );
+
+                    return;
+                }
+
+                if (
+                    id &&
+                    typeof id ===
+                    "string"
+                ) {
+
+                    const backendType =
+                        typeMapping[
+                        typeId
+                        ] ||
+                        typeId.toUpperCase();
+
+                    await generateContent(
+                        id,
+                        transcript,
+                        backendType
+                    );
+                }
+            };
+
+        return (
+            <Main>
+
+                {/* Header */}
+                <View className="px-5 pt-8 pb-6 border-b border-zinc-900">
+
+                    <View className="flex-row items-center justify-between">
+
+                        {/* Back */}
+                        <TouchableOpacity
+                            activeOpacity={
+                                0.8
+                            }
+                            onPress={() =>
+                                router.back()
+                            }
+                            className="w-12 h-12 rounded-full bg-zinc-900 items-center justify-center"
+                        >
+
+                            <Ionicons
+                                name="arrow-back"
+                                size={22}
+                                color="white"
+                            />
+                        </TouchableOpacity>
+
+                        {/* Tabs */}
+                        <View className="h-[56px] bg-zinc-900 rounded-full p-1 flex-row w-[240px]">
+
+                            {tabs.map(
+                                (
+                                    tab
+                                ) => {
+
+                                    const active =
+                                        activeTab ===
+                                        tab;
+
+                                    return (
+
+                                        <TouchableOpacity
+                                            key={
+                                                tab
+                                            }
+                                            activeOpacity={
+                                                0.85
+                                            }
+                                            onPress={() =>
+                                                setActiveTab(
+                                                    tab
+                                                )
+                                            }
+                                            className={`flex-1 rounded-full items-center justify-center ${active
+                                                ? "bg-black"
+                                                : "bg-transparent"
+                                                }`}
+                                        >
+
+                                            <Text
+                                                className={`text-[16px] font-semibold tracking-tight ${active
+                                                    ? "text-white"
+                                                    : "text-zinc-500"
+                                                    }`}
+                                            >
+                                                {
+                                                    tab
+                                                }
+                                            </Text>
+                                        </TouchableOpacity>
+                                    );
+                                }
+                            )}
+                        </View>
+
+                        {/* Close */}
+                        <TouchableOpacity
+                            activeOpacity={
+                                0.8
+                            }
+                            onPress={() =>
+                                router.back()
+                            }
+                            className="w-12 h-12 rounded-full bg-zinc-900 items-center justify-center"
+                        >
+
+                            <Ionicons
+                                name="close"
+                                size={22}
+                                color="white"
+                            />
+                        </TouchableOpacity>
+                    </View>
+                </View>
+
+                {/* Content */}
+                <ScrollView
+                    showsVerticalScrollIndicator={
+                        false
+                    }
+                    contentContainerStyle={{
+                        paddingHorizontal:
+                            20,
+
+                        paddingTop:
+                            30,
+
+                        paddingBottom:
+                            140,
+                    }}
+                >
+
+{/* CREATIONS */}
+                     {activeTab ===
+                         "Creations" ? (
+
+                         <>
+
+                             {/* Loading */}
+                             {loadingCreations && (
+                                 <View className="mt-44 items-center">
+                                     <ActivityIndicator
+                                         size="small"
+                                         color="white"
+                                     />
+                                     <Text className="text-zinc-500 text-[15px] mt-2">
+                                         Loading creations...
+                                     </Text>
+                                 </View>
+                             )}
+
+                             {/* Empty */}
+                             {!loadingCreations && creations.length === 0 && (
+                                 <View className="mt-44 items-center">
+                                     <Text className="text-zinc-500 text-[17px] leading-8 tracking-tight">
+                                         No creations yet for this note.
+                                     </Text>
+                                 </View>
+                             )}
+
+                            {/* List */}
+                            {creations.length >
+                                0 && (
+
+                                    <View className="mt-2">
+
+                                        {creations.map(
+                                            (
+                                                item,
+                                                index
+                                            ) => {
+
+                                                const typeLabel =
+                                                    item.type
+                                                        ? creationTypesMap[
+                                                        item.type
+                                                        ] ||
+                                                        item.type
+                                                        : "Creation";
+
+                                                return (
+
+                                                    <TouchableOpacity
+                                                        key={
+                                                            index
+                                                        }
+                                                        activeOpacity={
+                                                            0.85
+                                                        }
+                                                        onPress={() =>
+                                                            router.push(
+                                                                {
+                                                                    pathname:
+                                                                        "/creations/[id]",
+
+                                                                    params:
+                                                                    {
+                                                                        id:
+                                                                            item.id ||
+                                                                            index.toString(),
+
+                                                                        content:
+                                                                            item.content,
+
+                                                                        title:
+                                                                            item.title ||
+                                                                            typeLabel,
+                                                                    },
+                                                                }
+                                                            )
+                                                        }
+                                                        className="bg-zinc-900 rounded-[28px] p-6 mb-4"
+                                                    >
+
+                                                        <Text className="text-white text-[18px] font-bold">
+                                                            {item.title ||
+                                                                typeLabel}
+                                                        </Text>
+
+                                                        <Text
+                                                            numberOfLines={
+                                                                4
+                                                            }
+                                                            className="text-zinc-300 text-[16px] leading-8 mt-5"
+                                                        >
+                                                            {
+                                                                item.content
+                                                            }
+                                                        </Text>
+                                                    </TouchableOpacity>
+                                                );
+                                            }
+                                        )}
+                                    </View>
+                                )}
+                        </>
+                    ) : (
+
+                        <>
+                            {/* Create */}
+                            <Text className="text-white text-[22px] font-bold mt-4 mb-6">
+                                Generate from transcript
+                            </Text>
+
+                            {/* Buttons */}
+                            <View className="mt-2">
+
+                                {creationTypes.map(
+                                    (
+                                        type
+                                    ) => (
+
+                                        <TouchableOpacity
+                                            key={
+                                                type.id
+                                            }
+                                            activeOpacity={
+                                                0.85
+                                            }
+                                            disabled={
+                                                creating
+                                            }
+                                            onPress={() =>
+                                                handleGenerate(
+                                                    type.id
+                                                )
+                                            }
+                                            className="bg-zinc-900 rounded-[24px] px-5 py-5 mb-4"
+                                        >
+
+                                            <Text className="text-white text-[17px] font-semibold capitalize">
+                                                Generate{" "}
+                                                {
+                                                    type.label
+                                                }
+                                            </Text>
+                                        </TouchableOpacity>
+                                    )
+                                )}
+                            </View>
+
+                            {/* Loading */}
+                            {creating && (
+
+                                <View className="items-center mt-6">
+
+                                    <ActivityIndicator
+                                        size="small"
+                                        color="white"
+                                    />
+
+                                    <Text className="text-zinc-400 mt-2 font-medium">
+                                        AI is generating...
+                                    </Text>
+                                </View>
+                            )}
+                        </>
+                    )}
+                </ScrollView>
+            </Main>
+        );
+    };
+
+export default
+    CreationsScreen;

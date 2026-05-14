@@ -34,14 +34,18 @@ const creationTypes = [
     { id: "cleanup", label: "Clean Transcript" },
 ];
 
-const creationTypesMap = useMemo(() => {
-    const map: Record<string, string> = {};
-    creationTypes.forEach(t => { map[t.id] = t.label; });
-    return map;
-}, []);
+// Map frontend type IDs to backend enum values
+const typeMapping: Record<string, string> = {
+    meeting_report: "MEETING_REPORT",
+    summary: "SUMMARY",
+    email: "EMAIL",
+    todo_list: "TODO",
+    main_points: "MAIN_POINTS",
+    cleanup: "CLEANUP",
+};
 
 const AskAnythingScreen = () => {
-    const { id } = useLocalSearchParams();
+    const { id, text } = useLocalSearchParams<{ id: string; text?: string }>();
 
     const [activeTab, setActiveTab] = useState("Ask");
 
@@ -50,14 +54,20 @@ const AskAnythingScreen = () => {
     const [transcript, setTranscript] = useState("");
     const [creations, setCreations] = useState<{ id?: string; title?: string; content: string; type?: string }[]>([]);
 
+    const creationTypesMap = useMemo(() => {
+        const map: Record<string, string> = {};
+        creationTypes.forEach(t => { map[t.id] = t.label; });
+        return map;
+    }, []);
+
     // Fetch note transcript
-    const { execute: fetchNote } = useApi(notesService.getNote, {
+    const { execute: fetchNote } = useApi(notesService.getNoteDetails, {
         showErrorToast: false,
     });
 
     useEffect(() => {
         if (id && typeof id === 'string') {
-            fetchNote(id).then((data) => {
+            fetchNote(id).then((data: any) => {
                 const txt = data.entries?.[0]?.transcript || data.transcript || "";
                 setTranscript(txt);
             });
@@ -81,7 +91,9 @@ const AskAnythingScreen = () => {
             Alert.alert("Error", "Note transcript not available");
             return;
         }
-        await askAI(id as string, transcript, "", question);
+        // Use selected text if available, otherwise fall back to transcript
+        const highlighted = (typeof text === 'string' && text.trim()) ? text.trim() : transcript;
+        await askAI(id as string, transcript, highlighted, question);
     };
 
     // Create generation
@@ -101,7 +113,8 @@ const AskAnythingScreen = () => {
             return;
         }
         if (id && typeof id === 'string') {
-            await generateContent(id, transcript, typeId.toUpperCase());
+            const backendType = typeMapping[typeId] || typeId.toUpperCase();
+            await generateContent(id, transcript, backendType);
         }
     };
 

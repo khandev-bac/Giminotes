@@ -39,5 +39,15 @@ export const creationService = {
       console.error('Ask AI Error:', error);
       throw error;
     }
+  },
+
+  async getCreationsByNoteId(noteId: string) {
+    try {
+      const response = await apiClient.get(`/creations/${noteId}/creations`);
+      return extractPayload(response);
+    } catch (error) {
+      console.error('Get Creations Error:', error);
+      throw error;
+    }
   }
 };

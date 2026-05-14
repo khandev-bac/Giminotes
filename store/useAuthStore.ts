@@ -13,8 +13,10 @@ interface User {
 
 interface UsageData {
   recordingMinutesUsed: number;
+  recordingCount: number;
   aiSearchCount: number;
   aiAskCount: number;
+  isPro: boolean;
 }
 
 interface AuthState {

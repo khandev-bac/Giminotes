@@ -391,6 +391,24 @@ const SettingsScreen = () => {
 
                 {
                     title:
+                        "Usage",
+
+                    value:
+                        usage
+                            ? `${usage.recordingCount}/4 recordings • ${usage.aiAskCount}/5 AI asks`
+                            : "Loading...",
+
+                    onPress:
+                        () => {
+                            Alert.alert(
+                                "Usage Stats",
+                                `Recordings: ${usage?.recordingCount || 0} / ${user?.isPro ? "∞" : "4"}\nMinutes: ${usage?.recordingMinutesUsed || 0}\nAI Searches: ${usage?.aiSearchCount || 0} / ${user?.isPro ? "∞" : "10"}\nAI Asks: ${usage?.aiAskCount || 0} / ${user?.isPro ? "∞" : "5"}`
+                            );
+                        },
+                },
+
+                {
+                    title:
                         "Logout",
 
                     onPress:
@@ -399,6 +417,7 @@ const SettingsScreen = () => {
             ],
             [
                 user,
+                usage,
             ]
         );
 

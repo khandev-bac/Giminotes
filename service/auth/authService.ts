@@ -167,6 +167,25 @@ export const authService = {
     }
   },
 
+  async getUsage() {
+    try {
+      const response = await apiClient.get('/user/usage');
+      if (response.data.success) {
+        const data = extractPayload(response);
+        return {
+          recordingMinutesUsed: data?.recordingMinutesUsed || 0,
+          recordingCount: data?.recordingCount || 0,
+          aiSearchCount: data?.aiSearchCount || 0,
+          aiAskCount: data?.aiAskCount || 0,
+        };
+      }
+      return null;
+    } catch (error) {
+      console.error('Get Usage Error:', error);
+      throw error;
+    }
+  },
+
   async updateProfile(data: { name?: string; language?: string }) {
     try {
       const response = await apiClient.post('/user/', data);

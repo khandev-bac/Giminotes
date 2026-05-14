@@ -97,6 +97,7 @@ const SettingsScreen = () => {
     const {
         user,
         setUser,
+        usage,
     } = useAuthStore();
 
     const [loading,
@@ -143,11 +144,13 @@ const SettingsScreen = () => {
                         profile,
                         words,
                         sub,
+                        usageData,
                     ] =
                         await Promise.all([
                             authService.getProfile(),
                             dictionaryService.listWords(),
                             authService.getSubscription(),
+                            authService.getUsage(),
                         ]);
 
                     // user
@@ -171,6 +174,13 @@ const SettingsScreen = () => {
                         setDictCount(
                             words.length
                         );
+                    }
+
+                    // usage
+                    if (
+                        usageData
+                    ) {
+                        useAuthStore.getState().setUsage(usageData);
                     }
 
                 } catch (

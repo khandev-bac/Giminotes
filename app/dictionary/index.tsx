@@ -1,10 +1,12 @@
-import React, { memo, useEffect, useState, useCallback } from "react";
+import React, { memo, useEffect, useState } from "react";
 import {
     View,
     Text,
     TouchableOpacity,
     FlatList,
     Alert,
+    TextInput,
+    Modal,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
@@ -20,8 +22,10 @@ interface WordItem {
 
 const DictionaryScreen = () => {
     const [words, setWords] = useState<WordItem[]>([]);
+    const [modalVisible, setModalVisible] = useState(false);
+    const [newWord, setNewWord] = useState("");
 
-    const { loading, execute: fetchWords } = useApi(dictionaryService.listWords, {
+    const { execute: fetchWords } = useApi(dictionaryService.listWords, {
         onSuccess: (data) => {
             setWords(Array.isArray(data) ? data : []);
         },
@@ -29,7 +33,6 @@ const DictionaryScreen = () => {
     });
 
     const {
-        loading: adding,
         execute: addWord,
     } = useApi(dictionaryService.addWord, {
         successMessage: "Word added successfully",
@@ -49,21 +52,25 @@ const DictionaryScreen = () => {
     }, []);
 
     const handleAddWord = () => {
-        // Quick add demo word - replace with proper input modal
-        const demoWords = [
-            "ephemeral", "serendipity", "kerfuffle",
-            "plethora", "ubiquitous", "paradigm"
-        ];
-        const randomWord = demoWords[Math.floor(Math.random() * demoWords.length)];
+        if (!newWord.trim()) return;
 
-        if (words.some(w => w.word.toLowerCase() === randomWord)) {
-            Alert.alert("Already exists", `"${randomWord}" is already in your dictionary.`);
+        const word = newWord.trim().toLowerCase();
+
+        if (words.some(w => w.word.toLowerCase() === word)) {
+            Alert.alert("Already exists", `"${word}" is already in your dictionary.`);
             return;
         }
 
-        addWord(randomWord).then(() => {
+        addWord(word).then(() => {
+            setNewWord("");
+            setModalVisible(false);
             fetchWords();
         });
+    };
+
+    const openAddModal = () => {
+        setNewWord("");
+        setModalVisible(true);
     };
 
     const handleDeleteWord = (id: string, word: string) => {
@@ -81,7 +88,7 @@ const DictionaryScreen = () => {
         );
     };
 
-    const renderItem = useCallback(({ item }: { item: WordItem }) => (
+    const renderItem = ({ item }: { item: WordItem }) => (
         <TouchableOpacity
             activeOpacity={0.7}
             onLongPress={() => handleDeleteWord(item.id, item.word)}
@@ -97,7 +104,7 @@ const DictionaryScreen = () => {
                 {new Date(item.createdAt).toLocaleDateString()}
             </Text>
         </TouchableOpacity>
-    ), []);
+    );
 
     const renderHeader = () => (
         <View className="items-center py-8 px-6">
@@ -148,7 +155,7 @@ const DictionaryScreen = () => {
 
                 <TouchableOpacity
                     activeOpacity={0.8}
-                    onPress={handleAddWord}
+                    onPress={openAddModal}
                     className="w-10 h-10 rounded-full bg-zinc-800 items-center justify-center"
                 >
                     <Ionicons name="add" size={24} color="white" />
@@ -167,6 +174,46 @@ const DictionaryScreen = () => {
                     paddingBottom: 140,
                 }}
             />
+
+            {/* Add Word Modal */}
+            <Modal
+                animationType="fade"
+                transparent
+                visible={modalVisible}
+                onRequestClose={() => setModalVisible(false)}
+            >
+                <View className="flex-1 justify-center items-center bg-black/70 px-6">
+                    <View className="bg-zinc-900 rounded-2xl p-6 w-full">
+                        <Text className="text-white text-[18px] font-semibold mb-4">Add Word</Text>
+                        <TextInput
+                            className="bg-zinc-800 text-white text-[16px] px-4 py-3 rounded-xl mb-4"
+                            placeholder="Enter word"
+                            placeholderTextColor="#71717a"
+                            value={newWord}
+                            onChangeText={setNewWord}
+                            autoCapitalize="none"
+                            autoCorrect={false}
+                            onSubmitEditing={handleAddWord}
+                        />
+                        <View className="flex-row gap-3">
+                            <TouchableOpacity
+                                activeOpacity={0.8}
+                                onPress={() => setModalVisible(false)}
+                                className="flex-1 bg-zinc-800 py-3 rounded-xl items-center"
+                            >
+                                <Text className="text-zinc-300">Cancel</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                activeOpacity={0.8}
+                                onPress={handleAddWord}
+                                className="flex-1 bg-white py-3 rounded-xl items-center"
+                            >
+                                <Text className="text-black font-medium">Add</Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </View>
+            </Modal>
         </Main>
     );
 };

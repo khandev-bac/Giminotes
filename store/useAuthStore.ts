@@ -8,6 +8,7 @@ interface User {
   name: string;
   picture?: string;
   language?: string;
+  isPro?: boolean;
 }
 
 interface AuthState {

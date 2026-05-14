@@ -46,22 +46,21 @@ const SearchItem = memo(
                     () => {
 
                         router.push(
-                            `/note/${item.id}`
+                            `/note/${item.noteId}`
                         );
                     }
                 );
 
-            }, [item.id]);
+            }, [item.noteId]);
 
         const title =
+            item?.entryTitle ||
             item?.title ||
             item?.entries?.[0]?.title ||
             "Untitled Note";
 
         const transcript =
             item?.transcript ||
-            item?.entries?.[0]?.transcript ||
-            item?.description ||
             "No transcript";
 
         return (
@@ -376,7 +375,7 @@ const SearchScreen = () => {
                         keyExtractor={(
                             item: any
                         ) =>
-                            item.id?.toString()
+                            item.noteId?.toString() || item.id?.toString()
                         }
                         estimatedItemSize={
                             72

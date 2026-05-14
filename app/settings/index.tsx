@@ -142,10 +142,12 @@ const SettingsScreen = () => {
                     const [
                         profile,
                         words,
+                        sub,
                     ] =
                         await Promise.all([
                             authService.getProfile(),
                             dictionaryService.listWords(),
+                            authService.getSubscription(),
                         ]);
 
                     // user
@@ -153,8 +155,9 @@ const SettingsScreen = () => {
                         profile
                     ) {
 
+                        const userData = { ...profile, isPro: sub };
                         setUser(
-                            profile
+                            userData
                         );
                     }
 
@@ -190,7 +193,7 @@ const SettingsScreen = () => {
                     );
                 }
             },
-            []
+            [setUser]
         );
 
     // initial

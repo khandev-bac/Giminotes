@@ -141,7 +141,8 @@ export const authService = {
     try {
       const response = await apiClient.get('/user/me');
       if (response.data.success) {
-        const userData = extractPayload(response);
+        const data = extractPayload(response);
+        const userData = data?.user ? data.user : data;
         useAuthStore.getState().setUser(userData);
         return userData;
       }

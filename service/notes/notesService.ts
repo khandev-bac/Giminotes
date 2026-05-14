@@ -176,5 +176,26 @@ export const notesService = {
       console.error('Delete Entry Error:', error);
       throw error;
     }
+  },
+
+  async addEntry(noteId: string, audioUri: string) {
+    try {
+      const formData = new FormData();
+      formData.append('audio', {
+        uri: audioUri,
+        type: 'audio/m4a',
+        name: 'recording.m4a',
+      } as any);
+
+      const response = await apiClient.post(`/notes/${noteId}/entries`, formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      });
+      return extractPayload(response);
+    } catch (error) {
+      console.error('Add Entry Error:', error);
+      throw error;
+    }
   }
 };
